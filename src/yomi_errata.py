@@ -22,6 +22,7 @@ from common import ROOT  # noqa: E402
 YOMI_FILE = ROOT / "style" / "nlm_yomi.yaml"
 SERIES = ROOT / ".local" / "series"
 CREATOR = "code89314"
+NEWS_AUTHOR = "がん薬物療法ニュース"   # config.yaml の onco.title。この名前の投稿だけ、その日の note 記事を探す
 REPLY = re.compile(r"^\s*(.+?)\s*[:：]\s*(.+?)\s*[|｜]\s*(.+?)\s*$")
 NOTE_KEY = re.compile(r"note\.com/(?:[\w-]+/n|notes)/(n[0-9a-f]{12})")
 SERIES_POST = re.compile(r"週の連載 第(\d+)回\s*(.*?)（約")
@@ -139,23 +140,32 @@ def daily_key(day: dt.date) -> str | None:
     return None
 
 
-def find_target(text: str, posted: dt.datetime) -> tuple:
-    """返信先の投稿の文字から、("note", キー) / ("series", 週のフォルダ, n) / ("none", 理由)。"""
+def find_target(text: str, posted: dt.datetime, author: str = "") -> tuple:
+    """返信先の投稿の文字から、("note", キー) / ("series", 週のフォルダ, n) / ("none", 理由)。
+
+    author は返信先の投稿の名前（Discord の Webhook の名前。例「がん薬物療法ニュース」「がん薬物療法 学習」）。
+    note の記事があるのは「がん薬物療法ニュース」の投稿だけなので、ほかの番組（学習・AI ダイジェスト・朝のニュース）の
+    音声に返信されたときは、その日のニュースの記事を探しにいかない（2026-11-29 本人: 学習の音声に返信したら
+    「11/29 のがん薬物療法ニュースの note 記事が見つかりません」と言われた）。
+    """
     if m := NOTE_KEY.search(text):
         return ("note", m.group(1))
     if m := SERIES_POST.search(text):
         n = int(m.group(1))
         d = series_target(n, m.group(2))
-        return ("series", d, n) if d else ("none", f"週の連載 第{n}回の台本が見つかりません")
+        return ("series", d, n) if d else ("none", f"週の連載 第{n}回の台本が見つかりません（記事・音声の投稿に返信してください）")
+    if author and NEWS_AUTHOR not in author:
+        return ("none", f"「{author}」の音声なので、直す note の記事はありません（辞書だけに足しました）")
     day = posted.astimezone(JST).date()
     key = daily_key(day)
-    return ("note", key) if key else ("none", f"{day.month}/{day.day} のがん薬物療法ニュースの note 記事が見つかりません")
+    return ("note", key) if key else (
+        "none", f"{day.month}/{day.day} のがん薬物療法ニュースの note 記事が見つかりません（記事・音声の投稿に返信してください）")
 
 
-def apply(ref_text: str, posted: dt.datetime, word: str, wrong: str, right: str) -> str:
+def apply(ref_text: str, posted: dt.datetime, word: str, wrong: str, right: str, author: str = "") -> str:
     """Bot から呼ぶ（別スレッドで）。報告の文を返す。"""
     out = [add_dict(word, wrong, right)]
-    t = find_target(ref_text, posted)
+    t = find_target(ref_text, posted, author)
     if t[0] == "series":
         out.append(add_series(t[1], t[2], word, wrong, right))
     elif t[0] == "note":
@@ -169,7 +179,7 @@ def apply(ref_text: str, posted: dt.datetime, word: str, wrong: str, right: str)
         except Exception as ex:   # noqa: BLE001
             out.append(f"note の記事を直せませんでした（{str(ex)[:200]}）")
     else:
-        out.append(t[1] + "（記事・音声の投稿に返信してください）")
+        out.append(t[1])
     return "\n".join(out)
 
 
