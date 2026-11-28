@@ -290,7 +290,10 @@ class QABot(discord.Client):
                 ref = await msg.channel.fetch_message(msg.reference.message_id)
             text = "\n".join([ref.content] + [f"{e.title or ''} {e.description or ''} {e.url or ''}" for e in ref.embeds])
             await msg.add_reaction("👀")
-            report = await asyncio.to_thread(yomi_errata.apply, text, ref.created_at, *yomi)
+            # 返信先の投稿の名前（「がん薬物療法ニュース」「がん薬物療法 学習」など）も渡す
+            # → ニュース以外の番組の音声なら、その日のニュースの note 記事を探しにいかない（2026-11-29 本人）
+            author = getattr(ref.author, "display_name", "") or getattr(ref.author, "name", "") or ""
+            report = await asyncio.to_thread(yomi_errata.apply, text, ref.created_at, *yomi, author=author)
         except Exception as ex:   # noqa: BLE001
             log.exception("yomi errata")
             report = f"読み間違いを足せませんでした（{str(ex)[:200]}）"
