@@ -188,6 +188,18 @@ def summary(d: Path, eps: list[int]) -> dict:
     return {"title": title, "body_html": "\n".join(b), "audio": audios, "cover_image": cover_of(d)}
 
 
+def remember_draft(week_dir: Path, key: str, url: str) -> None:
+    """作った下書きの記事のキーを <週>/note/drafts.json に記録する（1日1本の公開 series_publish_daily.py が使う）。"""
+    m = re.search(r"\b(n[0-9a-f]{12})\b", url or "")
+    if not m:
+        return
+    f = Path(week_dir) / "note" / "drafts.json"
+    have = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    have[key] = m.group(1)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(have, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("week_dir")
@@ -213,6 +225,7 @@ def main() -> None:
     import note_publish
     for key, doc in docs:
         url, todo = note_publish.save_draft(doc["title"], doc["body_html"], audio=doc["audio"], cover=doc["cover_image"])
+        remember_draft(d, key, url)
         print(f"{key}: 下書き {url}", *(f"\n  未完了: {t}" for t in todo), flush=True)
 
 

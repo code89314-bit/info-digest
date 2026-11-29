@@ -1423,6 +1423,34 @@ assert series_note.yomi_html(_yd, 1) == ""
 assert series_note.yomi_html(_yd, 1) == "<p>【今日の読み間違え】<br>HER2：音声では「ヘアツー」→ 正しくは「ハーツー」<br>自由な一行</p>"
 print("✅ series note")
 
+# ---------- 週の連載: 1日1本ずつ公開（src/series_publish_daily.py。2026-11-29 本人） ----------
+import series_publish_daily as spd  # noqa: E402
+_wd = TMP / "week"
+(_wd / "note").mkdir(parents=True, exist_ok=True)
+(_wd / "audio").mkdir(parents=True, exist_ok=True)
+_w = {"title": "テスト週", "episodes": 3}
+_cfg = {"start": "2026-11-30"}
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 29))[0] == "none"                     # 開始日の前
+(_wd / "ep1-article.md").write_text("x", encoding="utf-8")
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[0] == "none"                     # 音声がまだ
+(_wd / "audio" / "ep1-nlm.mp3").write_bytes(b"x")
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[:2] == ("draft", 1)              # 下書きがまだ → 作るだけ
+series_note.remember_draft(_wd, "ep1", "https://editor.note.com/notes/n0123456789ab/edit/")
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[:2] == ("publish", 1)
+(_wd / "note" / "published_eps.json").write_text(json.dumps({"1": {"url": "u", "date": "2026-11-30"}}),
+                                                 encoding="utf-8")
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[0] == "none"                     # 1日1本
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 1))[:2] == ("none", 2)                # 第2回はまだ書けていない
+for n in (2, 3):
+    (_wd / f"ep{n}-article.md").write_text("x", encoding="utf-8")
+    (_wd / "audio" / f"ep{n}-nlm.mp3").write_bytes(b"x")
+    series_note.remember_draft(_wd, f"ep{n}", "https://editor.note.com/notes/n0123456789a%d/edit/" % n)
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 1))[:2] == ("publish", 2)
+(_wd / "note" / "published_eps.json").write_text(
+    json.dumps({str(i): {"url": "u", "date": "2026-11-%d" % (29 + i)} for i in (1, 2, 3)}), encoding="utf-8")
+assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 9))[0] == "none"                      # 全部公開ずみ
+print("✅ series publish daily")
+
 # ---------- 読み間違いの返信（src/yomi_errata.py） ----------
 import yomi_errata  # noqa: E402
 assert yomi_errata.parse("HER2:ヘルツー|ハーツー") == ("HER2", "ヘルツー", "ハーツー")
