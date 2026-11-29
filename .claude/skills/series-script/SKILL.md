@@ -71,7 +71,9 @@ notebooklm list --json         # 認証の確認
 ```
 - 専門ノートのID: `.local\nlm_notebooks.json`（キー: lung, colorectal, onco, onco_support, hoken, hoken_history）。
 - 週の状態: `.local\series\state.json`（無ければ作る）:
-  `{"weeks": {"<週ID>": {"title": ..., "type": ..., "notebook_id": ..., "done": [1,2], "dir": ...}}}`
+  `{"weeks": {"<週ID>": {"title": ..., "type": ..., "notebook_id": ..., "done": [1,2], "dir": ..., "series_no": 2, "episodes": 7}}}`
+  `series_no` は週（シリーズ）ごとに1から通しの番号（1=EGFR、2=ベバシズマブ）。prep で次の番号を振る。
+  **番号の決まりは `reference/script-format.md`「番号と次回予告の言い方」**（題には通し番号を付けない。1行ナビ＋マガジン＋内部 ID `S02E04`）。
   週ID は `YYYYMMDD-<slugの英数字>`（準備した日付）。出力フォルダは `.local\series\<週ID>\`。
 - NotebookLM への質問は必ずノートブックを明示する: `notebooklm ask "<質問>" --notebook <ID> --json`。
   `--json` の `references`（`cited_text` と `source_id`）を保存する。資料の名前は `notebooklm source list --notebook <ID> --json`。

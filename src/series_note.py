@@ -1,6 +1,10 @@
 """週の連載を note の「下書き」にする（各回の記事＋音声、週の「まとめて聴く」）。公開はしない（2026-11-23 本人と決めた形の試作）。
 
-- 各回: ep<n>-article.md（出典つきの記事）の前に「この記事について」（AI 音声・学習用のおことわり）と音声を置く。
+- 各回: ep<n>-article.md（出典つきの記事）の前に、1行ナビ（シリーズ番号・第n回 / 全何回）と
+  「この記事について」（AI 音声・学習用のおことわり）と音声を置く。
+- 番号の決まり（2026-11-29 本人と決めた）: 記事の題には通し番号を**付けない**（題が削られるため）。
+  順番は ①記事の頭の1行ナビ ②マガジン ③内部 ID「S<シリーズ番号2桁>E<回2桁>」（podcast の guid・記録用）で持つ。
+  シリーズ番号と全何回は state.json の weeks.<週ID> の series_no・episodes から取る。
   note は表を使えないので、表は1行ずつの箇条書きにする。
 - まとめて聴く: 週の全回の音声を1ページに順に並べる（ページを移らずに続けて聞ける）。
 - 音声: audio/ep<n>-nlm-2p.mp3（2人用の台本で作ったもの）があればそれ、無ければ ep<n>-nlm.mp3。無い回は「音声は後日」。
@@ -24,6 +28,7 @@ AUDIO_NOTE = "※ここに音声ファイル「{}」を埋め込み（note の�
 TOC_NOTE = "※ここに note の目次を挿入"
 AUTHOR = "NotebookLM（Google）による AI 音声"
 COVER = ROOT / "assets" / "onco.png"
+STATE = ROOT / ".local" / "series" / "state.json"
 NOTICE = ("医療者（薬剤師・がん治療に関わる方）向けの学習用の連載です。台本は一次資料（添付文書・インタビューフォーム・審査報告書・"
           "診療ガイドライン・学会の手引き）をもとに作り、事実は出典を確かめています。音声は台本をもとに NotebookLM（Google）で"
           "生成した AI 音声で、話者は実在の人物ではありません。音声では言い回しが変わることがあるので、数字・推奨は記事と一次資料で"
@@ -122,6 +127,35 @@ def title_of(d: Path, n: int) -> str:
     return f"【{series_name(d, n)}】{short_of(d, n)}"
 
 
+def week_meta(d: Path) -> dict:
+    """state.json にあるこの週の記録（series_no＝シリーズの通し番号、episodes＝全何回）。無ければ空。"""
+    try:
+        weeks = json.loads(STATE.read_text(encoding="utf-8")).get("weeks") or {}
+    except (OSError, ValueError):
+        return {}
+    return weeks.get(Path(d).name) or {}
+
+
+def ep_id(d: Path, n: int) -> str:
+    """回の内部 ID（2026-11-29 本人と決めた）: S<シリーズ番号2桁>E<回2桁>。
+    記事の題には出さない。podcast にするときの guid・ファイル名・記録のための通し番号。"""
+    no = week_meta(d).get("series_no")
+    return f"S{int(no):02d}E{n:02d}" if no else f"E{n:02d}"
+
+
+def nav_html(d: Path, n: int) -> str:
+    """記事の頭の1行ナビ（題に通し番号を付けない代わり。2026-11-29 本人と決めた）。
+    「シリーズ2〈ベバシズマブ〉 第4回 / 全7回」。マガジンが各回の並びを持つので、前後のリンクは置かない。"""
+    m = week_meta(d)
+    no, total = m.get("series_no"), m.get("episodes")
+    head = f"シリーズ{no}〈{series_name(d, n)}〉" if no else f"〈{series_name(d, n)}〉"
+    line = f"{head} 第{n}回"
+    if total:
+        line += f" / 全{int(total)}回" + ("（最終回）" if n >= int(total) else "")
+    return (f"<p>{html.escape(line)}<br>"
+            + html.escape("この連載は第1回から順に聞く形です。各回はマガジンにまとめています。") + "</p>")
+
+
 def notice_html() -> str:
     return f"<blockquote><p><strong>この連載について</strong><br>{html.escape(NOTICE)}</p></blockquote>"
 
@@ -159,12 +193,12 @@ def yomi_html(d: Path, n: int) -> str:
 def episode(d: Path, n: int) -> dict:
     title = title_of(d, n)
     a = audio_of(d, n)
-    b = [notice_html(), "<h2>音声で聞く（AI 音声・約20分）</h2>"]
+    b = [nav_html(d, n), notice_html(), "<h2>音声で聞く（AI 音声・約20分）</h2>"]
     if a and (y := yomi_html(d, n)):
         b.append(y)
     b.append(f"<p>{html.escape(AUDIO_NOTE.format(a.name))}</p>" if a else "<p>この回の音声は後日追加します。</p>")
     b += [f"<p>{html.escape(TOC_NOTE)}</p>", md_to_html((d / f"ep{n}-article.md").read_text(encoding="utf-8")), footer_html()]
-    return {"title": title, "body_html": "\n".join(b),
+    return {"title": title, "id": ep_id(d, n), "body_html": "\n".join(b),
             "audio": [audio_meta(a, title, "音声で聞く")] if a else [], "cover_image": cover_of(d)}
 
 
