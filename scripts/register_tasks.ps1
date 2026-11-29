@@ -50,6 +50,9 @@ Add 'info-digest news'      (New-PsAction $digest '-Section news -Phase post') (
 # 14:00: the NotebookLM chat used at 04:00/06:00 is back by then, and what this uses is back by 19:00 (no GPU, no Strata)
 Add 'info-digest series'    (New-PsAction 'D:\info-digest\scripts\run_series.ps1' '') (New-ScheduledTaskTrigger -Daily -At '14:00') $h3
 
+# ---- weekly series: publish one article a day (2026-11-29). Settings: config.yaml series.publish ----
+Add 'info-digest series publish' (New-PsAction 'D:\info-digest\scripts\run_series_publish.ps1' '') (New-ScheduledTaskTrigger -Daily -At '12:00') $h3
+
 # ---- note drafts ----
 Add 'info-digest note'       (New-PsAction $digest '-Module note_weekly -Section note_weekly') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At '07:00') $h3
 Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section note_hoken') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At '08:00') $h3

@@ -684,6 +684,21 @@ series:
   # できた音声を 10MB 以下に縮めて、上の webhook_env の Discord にも貼る（2026-11-25 本人。note の下書きの音声は
   # 公開するまで聴けないため）。false にすると貼らない
   audio_discord: true
+  # ---- 記事を1日1本ずつ公開する（2026-11-29 本人。タスク「info-digest series publish」）----
+  # src/series_publish_daily.py が毎日 at の時刻に1本だけ公開し、週のマガジンに追加して Discord に知らせます。
+  #   公開するのは「すでにある下書き」だけ（本人が確かめてから公開する決まりのため）。
+  #   その回の下書きがまだ無ければ、下書きだけ作って知らせ、公開はしません（次の日に公開されます）。
+  #   記事（ep<n>-article.md）か音声（audio/ep<n>-nlm.mp3）がそろっていない回は、その日は何もしません（回は進みません）。
+  # 止めたいときは enabled: false（タスクは残したままで止まります）。
+  publish:
+    enabled: true
+    # 公開する週（state.json の週ID）。空にすると、いちばん新しい週
+    week: 20261125-bevacizumab
+    # 第1回を公開する日（この日から1日1本）
+    start: "2026-11-30"
+    # 公開する時刻（register_tasks.ps1 のタスクの時刻と合わせる）
+    at: "12:00"
+
   # 上から順に1週ずつ。type: structure（構造系）/ class（クラス追跡）/ drug（ドキュメンタリー）
   #   notebook: 使う専門ノートのキー（style/nlm_notebooks.yaml。ガイドライン PDF が入っている）
   #   drugs:    class で比べる薬（商品名。資料を薬ごとに集める）
