@@ -112,8 +112,10 @@ notebooklm list --json         # 認証の確認
   （`.local` は Git に入らないため）。スキル自体を直したときは、本人に断ってブランチにコミット・プッシュする。
 
 ## prep（週の準備）
-1. `config.yaml` の `series` を読み、週（title・type・notebook・drugs・scope）を決める。type は
+1. `config.yaml` の `series` を読み、週（title・type・notebook・drugs・scope・brief）を決める。type は
    `structure`（構造系）/ `class`（クラス追跡）/ `drug`（ドキュメンタリー）。流れは `reference/arcs.md`。
+   **`brief` があれば `.local\series\briefs\<brief>` を最初に読む**（本人の構成の注文。2026-11-30〜）。arcs.md の型より brief を優先し、構成表（plan.md）は brief の柱と回の組み立てに沿って書く。
+   brief が資料の置き場所（例 `.local\series\pdf\<slug>\SOURCES.md`）を指していれば、そこにある PDF・URL を必ず入れる。
 2. ノートブックを作る: `notebooklm create "連載：<title>" --json`。
 3. 資料を入れる（type ごと。`reference/arcs.md` の「資料」）:
    - ウェブ調査（deep を1回）: `notebooklm source add-research "<調査の指示>" --mode deep --import-all --notebook <ID>`
@@ -128,7 +130,7 @@ notebooklm list --json         # 認証の確認
      （2026-11-20 のパイロット版では24件入っていた）。やり直す前に必ず `source list` で確かめる（やり直すと重複する）。
 4. 資料を確かめる: `source list --json` で題名を見て、題材と関係ない資料（別の薬・別のがん種・個人ブログ・広告・患者向けの一般記事・
    出版社の販売ページ）は `source delete <ID> -n <ノートブックID> -y` で消す。deep の調査が作る**まとめのレポート**
-   （調査の指示と同じような題の資料。AI が書いた要約で一次資料ではない）も消す。残りが 10件未満なら、調査を足すか、本人に知らせて止める。1冊の資料は50件まで。
+   （調査の指示と同じような題の資料。AI が書いた要約で一次資料ではない）も消す。残りが 10件未満なら、調査を足すか、本人に知らせて止める。1冊の資料は100件まで（2026-11-30 本人が課金。それまでは50件）。
 5. **構成表** `plan.md` を書く（形は `reference/arcs.md` の最後）。各回の範囲・聞くこと・冒頭の振り返りの問い・次回への橋渡し。
    構成表を作るための質問（全体像・年表・主な試験・ガイドラインの版）も NotebookLM に聞き、答えは `research\plan.json` に保存。
    `structure` で `notebook` があれば、その専門ノートにも聞く（ガイドラインの PDF が入っている）。保険の話は `hoken` に聞く。
@@ -139,6 +141,7 @@ notebooklm list --json         # 認証の確認
 ## ep <n>（第n回）
 0. **書く前に読む**（別のセッションで始めても流れをつなぐため）:
    - `.local\series\state.json`（いまの週・done・ノートブックID）と、週のフォルダの `plan.md`。
+   - 週に `brief` があれば `.local\series\briefs\<brief>`（本人の注文。回の芯・やらないこと・話し方の決まりを守る）。
      第n回の「範囲・聞くこと・冒頭の振り返りの問い・橋渡し」と、**前の回の「使った仕掛け」**（続けて使わない）、前の回から回された話。
    - 前の回の `ep<n-1>-script.md` の「次回予告」（予告した問い・約束した話を、この回で必ず回収する）と、`ep<n-1>-facts.md`（年表・数値を矛盾させない）。
    - `reference/persona.md` と `reference/script-format.md`（とくに「仕掛けの引き出し」: 条件がそろったものだけ、数は決めない、同じものを続けない）。
