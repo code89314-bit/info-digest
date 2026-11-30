@@ -156,10 +156,18 @@ def _open_menu_item(page, label: str) -> None:
     箱は「有料エリア指定」（メニューにしかない項目）を含むいちばん内側の div。
     2026-11-30 まで項目の class 名（styled-components の自動生成）で探しており、「目次」だけ取れずに
     毎回失敗していた。class 名に頼らない形に変えた。"""
-    page.get_by_role("button", name="メニューを開く").first.click()
-    page.wait_for_timeout(800)
     anchor = page.get_by_role("button", name="有料エリア指定", exact=True)
-    anchor.last.wait_for(timeout=20000)
+    for i in range(2):   # 新しい記事のあとは「AIと構成づくり」の吹き出しが出ていて、1回目が空振りすることがある
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="メニューを開く").first.click()
+        page.wait_for_timeout(1200)
+        try:
+            anchor.last.wait_for(timeout=10000 if i == 0 else 20000)
+            break
+        except Exception:   # noqa: BLE001
+            if i:
+                raise
+            page.wait_for_timeout(1500)
     menu = page.locator("div").filter(has=anchor).last
     item = menu.get_by_role("button", name=label, exact=True).last
     item.wait_for(timeout=20000)
