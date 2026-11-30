@@ -150,11 +150,20 @@ def _empty_line_at(page, mark: str, after_heading: str | None = None) -> bool:
 
 
 def _open_menu_item(page, label: str) -> None:
-    """空行の「＋」（メニューを開く）から項目を選ぶ。サイドバーの同名ボタンと区別するため、メニューの項目の class で探す。"""
+    """空行の「＋」（メニューを開く）から項目を選ぶ。
+
+    サイドバーにも同じ名前のボタン（画像・音声など）があるので、**メニューの箱の中だけ**で探す。
+    箱は「有料エリア指定」（メニューにしかない項目）を含むいちばん内側の div。
+    2026-11-30 まで項目の class 名（styled-components の自動生成）で探しており、「目次」だけ取れずに
+    毎回失敗していた。class 名に頼らない形に変えた。"""
     page.get_by_role("button", name="メニューを開く").first.click()
     page.wait_for_timeout(800)
-    cls = page.get_by_text("有料エリア指定", exact=True).last.get_attribute("class")
-    page.locator(f'div[class="{cls}"]', has_text=label).filter(has_text=label).last.click()
+    anchor = page.get_by_role("button", name="有料エリア指定", exact=True)
+    anchor.last.wait_for(timeout=20000)
+    menu = page.locator("div").filter(has=anchor).last
+    item = menu.get_by_role("button", name=label, exact=True).last
+    item.wait_for(timeout=20000)
+    item.click()
     page.wait_for_timeout(1500)
 
 
