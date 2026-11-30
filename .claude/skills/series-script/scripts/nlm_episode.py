@@ -46,6 +46,9 @@ def main() -> None:
     ap.add_argument("--length", default="long")
     ap.add_argument("--script", default="", help="script file name in week_dir (default ep<n>-script.md; e.g. ep2-script-2p.md)")
     ap.add_argument("--keep", action="store_true", help="keep the notebook (default: delete it after download)")
+    ap.add_argument("--over-limit", action="store_true",
+                    help="make it even if today's ledger is full (the ledger is our own guess; "
+                         "use only when the user says NotebookLM still has room). The use is still recorded.")
     a = ap.parse_args()
     d = Path(a.week_dir)
     common.load_dotenv()
@@ -66,7 +69,9 @@ def main() -> None:
     used = podcast_nlm.used_today(pod)
     print(f"音声の台帳: 今日 {used}/{limit}", flush=True)
     if used >= limit:
-        sys.exit("今日の音声の枠を使い切っています")
+        if not a.over_limit:
+            sys.exit("今日の音声の枠を使い切っています（本人が「まだ空いている」と言うときだけ --over-limit）")
+        print(f"台帳は {used}/{limit} ですが、--over-limit なので作ります（使った分は台帳に記録します）", flush=True)
     nb = podcast_nlm.Notebook(pod, [])
     try:
         title = re.search(r"^title:\s*(.+)$", script.read_text(encoding="utf-8"), re.M)

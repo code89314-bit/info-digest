@@ -1,7 +1,7 @@
 """週の連載: 自動の回（毎日 14:00、scripts/run_series.ps1）が終わったら、結果を Discord に知らせる。
 
 Claude Code のスキル `/series-script auto` が、最後に `.local/series/last_run.json` を書く（音声ができたら src/series_audio.py が audio を足す）:
-  {"date": "2026-11-23", "status": "ok" | "error" | "skip", "action": "ep" | "prep" | "none",
+  {"date": "2026-11-23", "status": "ok" | "error" | "skip", "action": "ep" | "ep-card"（台本だけ・音声はまだ） | "prep" | "none",
    "week": "...", "episode": 3, "title": "...", "chars": 7000, "minutes": 23.3,
    "notes": ["要確認: ..."], "message": "..."}
 ファイルが無い・今回の起動より古いときは「途中で止まった」として、ログの最後を添えて知らせる（Webhook の URL は伏せる）。
@@ -45,7 +45,10 @@ def embed(run: dict | None, log_tail: str = "") -> dict:
                 "description": "結果のファイル（last_run.json）が書かれませんでした。ログの最後:\n```\n"
                                + mask(log_tail)[-1500:] + "\n```"}
     st = run.get("status", "error")
-    if run.get("action") == "ep" and st == "ok":
+    if run.get("action") == "ep-card" and st == "ok":
+        # 台本はできたが、音声は作っていない（事実カードを本人が確かめてから。2026-11-29 本人）
+        title = f"📻 週の連載: 第{run.get('episode')}回の台本ができました（カードの確認待ち）"
+    elif run.get("action") == "ep" and st == "ok":
         title = f"📻 週の連載: 第{run.get('episode')}回ができました"
     elif run.get("action") == "prep" and st == "ok":
         title = "📻 週の連載: 次の週の準備ができました"

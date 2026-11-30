@@ -326,9 +326,19 @@ class Notebook:
         art = audio[-1]["id"]
         _cli(pod, ["artifact", "wait", art, "-n", self.nb, "--timeout", str(ARTIFACT_WAIT)],
              parse_json=False, timeout=ARTIFACT_WAIT + 120)
+        # 同じ名前の mp3 が残っていると上書きされず、古い音声のまま「できた」ことになってしまう（2026-11-30）。
+        # 先によけておき、ダウンロードできたら消す。できなければ戻す。
+        prev = out_path.with_suffix(out_path.suffix + ".prev") if out_path.exists() else None
+        if prev is not None:
+            prev.unlink(missing_ok=True)
+            out_path.replace(prev)
         _cli(pod, ["download", "audio", str(out_path), "-a", art, "-n", self.nb], parse_json=False, timeout=900)
         if not out_path.exists():
+            if prev is not None:
+                prev.replace(out_path)
             raise PodcastError("mp3 をダウンロードできませんでした")
+        if prev is not None:
+            prev.unlink(missing_ok=True)
 
     def close(self) -> None:
         if getattr(self, "keep", False):   # 音声待ちの列（STOCK）に入れたノートは、あとで作るまで残す
