@@ -10,11 +10,17 @@
 使い方: python src/note_hoken.py                 作って note に下書き保存し、Discord に通知
         python src/note_hoken.py --dry-run       作るだけ（音声は作らない・note にも Discord にも送らない）
         python src/note_hoken.py --dry-run --audio   dry-run でも音声を作る（NotebookLM の音声の1日上限を1つ使う）
+        python src/note_hoken.py --edition fri ...   号を指定する（無ければ今日の曜日の号。どれでもなければ水曜号）
+
+月曜号・金曜号（2026-12-02 本人が決定。同じマガジン）: config の note_hoken.editions。病院だけ・医科だけ。
+  月曜 = 薬以外の医科の診療報酬、金曜 = 病院薬剤師が関わる診療報酬。令和8年度改定の告示・通知・疑義解釈の全体から
+  ランダムに資料を引き（shuffle）、3つの号のテーマの履歴を共通にして重ならないようにする。DPC と出来高は分けて書く（extra_rules）。
 """
 import datetime as dt
 import html
 import json
 import os
+import random
 import re
 import sys
 import unicodedata
@@ -38,23 +44,22 @@ DEFAULT_KEYWORDS = ["診療報酬", "調剤報酬", "疑義解釈", "保険医�
                     "中医協", "医療保険", "公費", "難病", "小児慢性", "生活保護", "医療扶助", "自立支援医療", "高額療養費",
                     "レセプト", "審査支払", "マイナ保険証", "電子処方箋", "後発医薬品", "選定療養", "長期収載品", "医療費助成"]
 
-PICK_DOCS_PROMPT = """保険診療・公費負担医療の行政資料の一覧です。病院・薬局の薬剤師の業務（調剤、薬剤管理指導、外来化学療法、
-在宅、公費の請求など）に関わる内容が含まれていそうな資料を、最大{n}件選んでください。
-新しい疑義解釈・通知・事務連絡を優先。会議の開催案内・議事録・人事・統計調査は選ばない。
+PICK_DOCS_PROMPT = """保険診療・公費負担医療の行政資料の一覧です。{focus}に関わる内容が含まれていそうな資料を、最大{n}件選んでください。
+{prefer}会議の開催案内・議事録・人事・統計調査は選ばない。
 最近の号で使った資料（避ける）: {used}
 
 {docs}
 
 JSONのみを出力: {{"docs": [番号, ...]}}"""
 
-OUTLINE_PROMPT = """資料（行政資料）の中から、病院・薬局の薬剤師や医療事務の業務に関わる問・項目を、最大{n}個挙げてください。
+OUTLINE_PROMPT = """資料（行政資料）の中から、{outline_focus}に関わる問・項目を、最大{n}個挙げてください。
 資料に書かれているものだけ。1項目 = 1つの問・規定。
 
 JSONのみを出力:
 {{"items": [{{"doc": "資料名（短く）", "no": "問番号や項番（無ければ \\"\\"）", "point": "要旨（40字以内）"}}]}}"""
 
-THEME_PROMPT = """あなたは、薬剤師・医療事務向けマガジン「保険と公費のギモン」の編集者です。今週のテーマを1つ決めてください。
-対象読者: 病院・薬局の薬剤師、医療事務。
+THEME_PROMPT = """あなたは、薬剤師・医療事務向けマガジン「保険と公費のギモン」の編集者です。{issue_name}のテーマを1つ決めてください。
+対象読者: {reader}。
 
 行政資料に書かれている問・項目（番号: 資料｜問番号｜要旨）:
 {outline}
@@ -66,9 +71,7 @@ THEME_PROMPT = """あなたは、薬剤師・医療事務向けマガジン「�
 {history}
 
 決め方:
-- 上の問・項目のうち、薬剤師の業務に関わり、現場で迷いやすいものを中心に、1つの加算・制度・手続きに絞ったテーマにする。
-- 広すぎるテーマ（「令和8年度改定のまとめ」など）は避ける。
-- 問・項目が無いときは、公費負担医療（難病・小児慢性・生活保護・自立支援医療・高額療養費など）や算定でよく迷う手続きから選ぶ。
+{theme_rules}
 - questions は、読者が実際に抱く疑問の形（「〜は算定できる？」「〜の場合、公費は使える？」）で4〜6個。
 
 JSONのみを出力:
@@ -102,6 +105,42 @@ JSONのみを出力:
   "qa": [{{"q": "Q. ...", "answer": "...", "basis": "...", "cond": "...", "source": "...", "url": "..."}}]}}"""
 
 REIWA = re.compile(r"令和\s*(\d+|元)\s*年\s*(\d+)\s*月\s*(\d+)\s*日")
+
+# 水曜号の言い回し。月曜号・金曜号（config の note_hoken.editions）は、ここを上書きする
+WORDING = {
+    "focus": "病院・薬局の薬剤師の業務（調剤、薬剤管理指導、外来化学療法、在宅、公費の請求など）",
+    "prefer": "新しい疑義解釈・通知・事務連絡を優先。",
+    "outline_focus": "病院・薬局の薬剤師や医療事務の業務",
+    "issue_name": "今週",
+    "reader": "病院・薬局の薬剤師、医療事務",
+    "theme_rules": "- 上の問・項目のうち、薬剤師の業務に関わり、現場で迷いやすいものを中心に、1つの加算・制度・手続きに絞ったテーマにする。\n"
+                   "- 広すぎるテーマ（「令和8年度改定のまとめ」など）は避ける。\n"
+                   "- 問・項目が無いときは、公費負担医療（難病・小児慢性・生活保護・自立支援医療・高額療養費など）や算定でよく迷う手続きから選ぶ。",
+}
+
+
+def wording(cfg: dict, key: str) -> str:
+    return (cfg.get(key) or WORDING[key]).strip()
+
+
+def edition_of(cfg: dict, today: dt.date, argv: list[str]) -> str:
+    """どの号か。--edition <名前> があればそれ、無ければ今日の曜日の号（editions の weekday）。どれでもなければ ""（水曜号）。"""
+    eds = cfg.get("editions") or {}
+    if "--edition" in argv:
+        i = argv.index("--edition")
+        name = argv[i + 1] if i + 1 < len(argv) else ""
+        if name not in eds:
+            raise SystemExit(f"note_hoken.editions に「{name}」がありません（{', '.join(eds) or 'なし'}）")
+        return name
+    return next((k for k, v in eds.items() if isinstance(v, dict) and v.get("weekday") == today.weekday()), "")
+
+
+def edition_config(cfg: dict, edition: str) -> dict:
+    """号ごとの設定 = 水曜号の設定に editions.<号> を重ねたもの。"""
+    if not edition:
+        return cfg
+    return {**{k: v for k, v in cfg.items() if k != "editions"}, **(cfg.get("editions") or {})[edition],
+            "edition": edition}
 
 
 # ---- 素材を集める ----
@@ -198,12 +237,21 @@ def ints(v) -> list[int]:
     return out
 
 
-def pick_docs(cfg: dict, docs: list[dict], used: set[str]) -> list[dict]:
-    fresh = [d for d in docs if d["link"] not in used][:40]
+def pick_docs(cfg: dict, docs: list[dict], used: set[str], rng: random.Random | None = None) -> list[dict]:
+    n = int(cfg.get("max_docs", 3))
+    fresh = [d for d in docs if d["link"] not in used]
+    if cfg.get("shuffle"):   # 月曜号・金曜号: 改定の資料全体から、なるべく毎回違うところを引く
+        (rng or random).shuffle(fresh)
+        if len(fresh) < n:   # 使い切ったら、使った資料も候補に戻す（テーマの重なりは choose_theme の履歴で避ける）
+            rest = [d for d in docs if d["link"] in used]
+            (rng or random).shuffle(rest)
+            fresh += rest
+    fresh = fresh[:40]
     if not fresh:
         return []
-    n = int(cfg.get("max_docs", 3))
-    got = strata_obj(PICK_DOCS_PROMPT.format(n=n, used="、".join(sorted(used)[:20]) or "なし", docs="\n".join(
+    got = strata_obj(PICK_DOCS_PROMPT.format(
+        n=n, focus=wording(cfg, "focus"), prefer=wording(cfg, "prefer"),
+        used="、".join(sorted(used)[:20]) or "なし", docs="\n".join(
         f"[{i}] {d['date']} {d['title']}（{d['source']}）" for i, d in enumerate(fresh))), cfg)
     idx = [i for i in ints(got.get("docs")) if 0 <= i < len(fresh)][:n]
     return [fresh[i] for i in idx]
@@ -211,10 +259,12 @@ def pick_docs(cfg: dict, docs: list[dict], used: set[str]) -> list[dict]:
 
 def choose_theme(cfg: dict, outline: list[dict], questions: list[str], history: list[dict]) -> dict:
     got = strata_obj(THEME_PROMPT.format(
+        issue_name=wording(cfg, "issue_name"), reader=wording(cfg, "reader"), theme_rules=wording(cfg, "theme_rules"),
         outline="\n".join(f"[{i}] {o.get('doc', '')}｜{o.get('no', '')}｜{o.get('point', '')}"
                           for i, o in enumerate(outline)) or "（無し）",
         questions="\n".join(f"- {q}" for q in questions) or "（無し）",
-        history="\n".join(f"- {h['date']} {h['theme']}" for h in history[-12:]) or "（無し）"), cfg)
+        history="\n".join(f"- {h['date']} {h['theme']}" for h in history[-int(cfg.get("history_in_prompt", 12)):])
+        or "（無し）"), cfg)
     theme = clean(got.get("theme"))
     if not theme:
         raise RuntimeError("Strata がテーマを決められませんでした")
@@ -232,12 +282,14 @@ def parse_list(text: str, key: str) -> list[dict]:
 
 
 def outline_of(nb, cfg: dict) -> list[dict]:
-    items = parse_list(nb.ask(OUTLINE_PROMPT.format(n=int(cfg.get("outline_items", 15)))), "items")
+    items = parse_list(nb.ask(OUTLINE_PROMPT.format(n=int(cfg.get("outline_items", 15)),
+                                                    outline_focus=wording(cfg, "outline_focus"))), "items")
     return [{k: clean(o.get(k)) for k in ("doc", "no", "point")} for o in items if clean(o.get("point"))]
 
 
-def write_issue(nb, style: dict, plan: dict, sources: list[dict]) -> dict:
-    rules = "【守ること】\n" + "".join(f"- {r}\n" for r in ((style.get("rules") or {}).get("must") or []))
+def write_issue(nb, style: dict, plan: dict, sources: list[dict], extra_rules: list[str] | None = None) -> dict:
+    rules = "【守ること】\n" + "".join(f"- {r}\n" for r in ((style.get("rules") or {}).get("must") or [])
+                                     + list(extra_rules or []))
     issue = style.get("issue") or {}
     prompt = WRITE_PROMPT.format(
         digest=(style.get("prompt_digest") or "").strip(), rules=rules, theme=plan["theme"],
@@ -275,7 +327,7 @@ def fill(text: str, theme: str) -> str:
     return (text or "").replace("{theme}", theme)
 
 
-def build(style: dict, plan: dict, body: dict, docs: list[dict], audio: str | None) -> dict:
+def build(style: dict, plan: dict, body: dict, docs: list[dict], audio: str | None, cfg: dict | None = None) -> dict:
     issue, pod, opening = style.get("issue") or {}, style.get("podcast") or {}, style.get("opening_notice") or {}
     fixed = list((style.get("hashtags") or {}).get("fixed") or [])
     links, seen = [], set()
@@ -287,7 +339,8 @@ def build(style: dict, plan: dict, body: dict, docs: list[dict], audio: str | No
         if d["link"] not in seen:
             seen.add(d["link"])
             links.append((d["title"], d["link"]))
-    return {"title": fill(issue.get("title") or "【保険と公費のギモン】{theme}", plan["theme"]),
+    title = (cfg or {}).get("issue_title") or issue.get("title") or "【保険と公費のギモン】{theme}"
+    return {"title": fill(title, plan["theme"]),
             "theme": plan["theme"],
             "opening_heading": opening.get("heading") or "", "opening": (opening.get("body") or "").strip(),
             "greeting": fill(issue.get("greeting") or "今回のテーマは「{theme}」です。", plan["theme"]),
@@ -418,7 +471,7 @@ def notebook_settings(cfg: dict, style: dict, theme: str = "") -> dict:
     """NotebookLM の設定。CLI の場所・認証・音声の台帳は onco.podcast と共通にして、note_hoken.notebook で上書き。"""
     base = (load_config().get("onco") or {}).get("podcast") or {}
     pod = style.get("podcast") or {}
-    return {**base, "title": "保険と公費のギモン note下書き", "label": f"保険と公費のギモン：{theme}",
+    return {**base, "title": "保険と公費のギモン note下書き", "label": f"{cfg.get('label') or '保険と公費のギモン'}：{theme}",
             "instructions": (pod.get("instructions") or "").strip() + (f"\nテーマ: {theme}" if theme else ""),
             **(cfg.get("notebook") or {})}
 
@@ -440,13 +493,14 @@ def make_audio(nb, cfg: dict, style: dict, theme: str, dest, *, enabled: bool) -
         return None, f"音声を作れませんでした: {str(ex)[:200]}"
 
 
-def audio_meta(style: dict, audio, theme: str) -> dict | None:
+def audio_meta(style: dict, audio, theme: str, cfg: dict | None = None) -> dict | None:
     if not audio:
         return None
     pod = style.get("podcast") or {}
     cover = ROOT / (pod.get("cover") or "assets/onco.png")
     return {"path": str(audio), "cover": str(cover) if cover.exists() else None,
-            "title": fill(pod.get("audio_title") or "保険と公費のギモン：{theme}（AI音声）", theme),
+            "title": fill((cfg or {}).get("audio_title") or pod.get("audio_title") or "保険と公費のギモン：{theme}（AI音声）",
+                          theme),
             "author": pod.get("author") or "NotebookLM（AI音声）"}
 
 
@@ -460,7 +514,7 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
 
     docs = collect_docs(cfg, today)
     print(f"行政資料の候補: {len(docs)} 件（直近{cfg.get('lookback_days', 30)}日）")
-    picked = pick_docs(cfg, docs, used)
+    picked = pick_docs(cfg, docs, used, random.Random(f"{today}{cfg.get('edition', '')}"))
     for d in picked:
         print(f"  使う資料: {d['date']} {d['title']}")
     questions = site_questions(cfg)
@@ -485,10 +539,10 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
                 if not picked:
                     raise
         sources = notebook_sources(nb) or [{"title": d["title"], "url": d["link"]} for d in picked]
-        body = write_issue(nb, style, plan, sources)
+        body = write_issue(nb, style, plan, sources, cfg.get("extra_rules"))
         out_dir = ROOT / (cfg.get("out_dir") or ".local/note_drafts")
         out_dir.mkdir(parents=True, exist_ok=True)
-        stem = f"hoken-{today:%Y%m%d}"
+        stem = f"hoken-{cfg['edition']}-{today:%Y%m%d}" if cfg.get("edition") else f"hoken-{today:%Y%m%d}"
         audio, why = make_audio(nb, cfg, style, plan["theme"], out_dir / f"{stem}.mp3",
                                 enabled=with_audio and cfg.get("audio", True))
         if why:
@@ -496,7 +550,7 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
     finally:
         nb.close()
 
-    doc = build(style, plan, body, picked, audio.name if audio else None)
+    doc = build(style, plan, body, picked, audio.name if audio else None, cfg)
     memo, long = check(doc, style, cfg.get("primary_domains"))
     for i, s in split_suggestions(long, cfg).items():
         memo.append(f"分割案：「{long[i][1]}」→「{s}」")
@@ -504,7 +558,7 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
     md_path, html_path = out_dir / f"{stem}.md", out_dir / f"{stem}.html"
     md_path.write_text(to_markdown(doc, memo), encoding="utf-8")
     html_path.write_text(to_html(doc, memo), encoding="utf-8")
-    audio_info = audio_meta(style, audio, plan["theme"])
+    audio_info = audio_meta(style, audio, plan["theme"], cfg)
     cover = make_cover_image(cfg, plan["theme"], today, out_dir / f"{stem}-cover.png")
     (out_dir / f"{stem}.json").write_text(json.dumps({"title": doc["title"], "body_html": body_html(doc),
                                                       "audio": audio_info, "cover_image": str(cover) if cover else None},
@@ -524,15 +578,16 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
         except Exception as ex:   # noqa: BLE001
             note_line = f"note に下書き保存できませんでした（手で貼ってください）: {str(ex)[:300]}"
         print(note_line)
-    content = (f"📝 **note 下書き（水曜）：{doc['title']}**\n**{doc['three_heading']}**\n"
+    content = (f"📝 **{cfg.get('title') or 'note 下書き（水曜）'}：{doc['title']}**\n**{doc['three_heading']}**\n"
                + "\n".join(f"- {x}" for x in doc["three_lines"])
                + f"\n{note_line}\n-# Q&A {len(doc['qa'])}問・確認メモ {len(memo)}件（確認メモは添付の md・html の末尾）"
                + (f"\n-# 音声: {audio.name}" if audio else ""))
     if dry_run:
         print("---- dry-run（Discord には送りません・使った資料も記録しません）----\n" + content)
     else:
-        history.append({"date": today.isoformat(), "theme": plan["theme"], "docs": [d["link"] for d in picked]})
-        state["history"] = history[-60:]
+        history.append({"date": today.isoformat(), "theme": plan["theme"], "docs": [d["link"] for d in picked],
+                        "edition": cfg.get("edition") or "wed"})
+        state["history"] = history[-150:]   # 月・水・金の3号で共通（テーマを重ねないため）
         save_state(SECTION, state)
         webhook = cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE"
         name = cfg.get("title") or "note 下書き"
@@ -546,16 +601,20 @@ def main(argv: list[str]) -> None:
     if not cfg:
         raise SystemExit(f"config.yaml に {SECTION}: がありません")
     dry = "--dry-run" in argv
+    today = now_jst().date()
+    edition = edition_of(cfg, today, argv)
+    cfg = edition_config(cfg, edition)
     if not cfg.get("enabled", True) and not dry:
-        print("note_hoken は無効です（config.yaml の note_hoken.enabled）")
+        print(f"note_hoken{('.editions.' + edition) if edition else ''} は無効です（config.yaml の enabled）")
         return
+    name = cfg.get("title") or "note 下書き"
     try:
-        make(cfg, now_jst().date(), dry_run=dry, with_audio=(not dry) or "--audio" in argv)
+        make(cfg, today, dry_run=dry, with_audio=(not dry) or "--audio" in argv)
     except Exception as ex:   # noqa: BLE001
-        print("note 下書き（水曜）の作成に失敗:", ex)
+        print(f"{name} の作成に失敗:", ex)
         if not dry and os.environ.get("DRY_RUN") != "1":
-            post_discord(cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE", username=cfg.get("title") or "note 下書き",
-                         content=f"📝 今週の水曜号（保険と公費のギモン）は作れませんでした: {str(ex)[:300]}")
+            post_discord(cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE", username=name,
+                         content=f"📝 今回の{name}は作れませんでした: {str(ex)[:300]}")
         raise
 
 

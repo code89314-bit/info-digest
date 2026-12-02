@@ -55,4 +55,5 @@ Add 'info-digest series publish' (New-PsAction 'D:\info-digest\scripts\run_serie
 
 # ---- note drafts ----
 Add 'info-digest note'       (New-PsAction $digest '-Module note_weekly -Section note_weekly') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At '07:00') $h3
-Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section note_hoken') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At '08:00') $h3
+# Mon (medical) / Wed / Fri (hospital drugs): note_hoken.py picks the edition by weekday (config note_hoken.editions, 2026-12-02)
+Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section note_hoken') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Wednesday,Friday -At '08:00') $h3
