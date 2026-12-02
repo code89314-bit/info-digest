@@ -868,7 +868,9 @@ note_hoken:
     enabled: true
     headless: false
   # 月曜号・金曜号（2026-12-02 本人が決定）。同じタスク「info-digest note hoken」が月・水・金の 8:00 に動き、曜日で号を選ぶ。
-  # 書かなかった項目は上の水曜号の設定を使う。病院だけ・医科だけ（調剤報酬・保険薬局・公費は扱わない）。マガジンは水曜号と同じ。
+  # 書かなかった項目は上の水曜号の設定を使う。病院だけ・医科だけ（調剤報酬・保険薬局・公費は扱わない）。
+  #   magazine: 公開するときに入れるマガジン（Discord の知らせに出すだけ。公開とマガジンへの追加は本人が手で行う）。
+  #             月曜号・金曜号は「医科の保険・診療報酬マガジン」（2026-12-02 本人が作成。同日、メンバーシップ特典にした）
   #   weekday:  0=月 … 6=日
   #   focus / outline_focus / reader / issue_name / theme_rules: Strata・NotebookLM に渡す「どの範囲から選ぶか」
   #   shuffle:  true = 候補の資料をランダムに並べてから選ばせる（改定の資料全体から、毎回違うところを引く）
@@ -880,6 +882,7 @@ note_hoken:
       enabled: true
       weekday: 0
       title: note 下書き（月曜・医科）
+      magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（医科）
       issue_title: "【病院の算定・医科】{theme}"
       audio_title: "病院の算定・医科：{theme}（AI音声）"
@@ -903,6 +906,7 @@ note_hoken:
       enabled: true
       weekday: 4
       title: note 下書き（金曜・薬）
+      magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（薬）
       issue_title: "【病院の算定・薬】{theme}"
       audio_title: "病院の算定・薬：{theme}（AI音声）"
