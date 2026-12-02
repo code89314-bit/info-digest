@@ -1159,6 +1159,7 @@ assert "病院・薬局の薬剤師の業務（調剤" in STRATA[0] and "今週�
 
 # 月曜号・金曜号（editions）: 曜日で号を選び、言い回し・題・決まりを上書きする
 HKE = {**HKCFG, "editions": {"fri": {"weekday": 4, "title": "note 下書き（金曜・薬）", "issue_title": "【病院の算定・薬】{theme}",
+                                     "magazine": "医科の保険・診療報酬マガジン",
                                      "focus": "病院薬剤師が関わる医科の診療報酬", "issue_name": "今回の金曜号",
                                      "shuffle": True, "extra_rules": ["DPC と出来高を分けて書く。"]},
                              "mon": {"weekday": 0}}}
@@ -1170,8 +1171,11 @@ ecfg = note_hoken.edition_config(HKE, "fri")
 assert ecfg["edition"] == "fri" and "editions" not in ecfg and ecfg["style_file"] == HKCFG["style_file"]
 STRATA.clear()
 HK_ASKS.clear()
-r = note_hoken.make(ecfg, dt.date(2026, 12, 4), dry_run=True, with_audio=False, nb_factory=HokenNB)
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    r = note_hoken.make(ecfg, dt.date(2026, 12, 4), dry_run=True, with_audio=False, nb_factory=HokenNB)
 assert r["doc"]["title"] == "【病院の算定・薬】外来化学療法の加算"
+assert "note 下書き（金曜・薬）：【病院の算定・薬】" in buf.getvalue() and "公開するときのマガジン: 医科の保険・診療報酬マガジン" in buf.getvalue()
 assert "病院薬剤師が関わる医科の診療報酬に関わる" in STRATA[0] and "今回の金曜号のテーマ" in STRATA[1]
 assert "- DPC と出来高を分けて書く。" in HK_ASKS[2]                                # Q&A の決まりに足す
 assert r["md"].name == "hoken-fri-20261204.md"

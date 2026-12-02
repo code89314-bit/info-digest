@@ -12,7 +12,7 @@
         python src/note_hoken.py --dry-run --audio   dry-run でも音声を作る（NotebookLM の音声の1日上限を1つ使う）
         python src/note_hoken.py --edition fri ...   号を指定する（無ければ今日の曜日の号。どれでもなければ水曜号）
 
-月曜号・金曜号（2026-12-02 本人が決定。同じマガジン）: config の note_hoken.editions。病院だけ・医科だけ。
+月曜号・金曜号（2026-12-02 本人が決定。マガジンは「医科の保険・診療報酬マガジン」、config の magazine）: config の note_hoken.editions。病院だけ・医科だけ。
   月曜 = 薬以外の医科の診療報酬、金曜 = 病院薬剤師が関わる診療報酬。令和8年度改定の告示・通知・疑義解釈の全体から
   ランダムに資料を引き（shuffle）、3つの号のテーマの履歴を共通にして重ならないようにする。DPC と出来高は分けて書く（extra_rules）。
 """
@@ -581,7 +581,8 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
     content = (f"📝 **{cfg.get('title') or 'note 下書き（水曜）'}：{doc['title']}**\n**{doc['three_heading']}**\n"
                + "\n".join(f"- {x}" for x in doc["three_lines"])
                + f"\n{note_line}\n-# Q&A {len(doc['qa'])}問・確認メモ {len(memo)}件（確認メモは添付の md・html の末尾）"
-               + (f"\n-# 音声: {audio.name}" if audio else ""))
+               + (f"\n-# 音声: {audio.name}" if audio else "")
+               + (f"\n-# 公開するときのマガジン: {cfg['magazine']}" if cfg.get("magazine") else ""))
     if dry_run:
         print("---- dry-run（Discord には送りません・使った資料も記録しません）----\n" + content)
     else:
