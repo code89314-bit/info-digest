@@ -1185,6 +1185,17 @@ note_hoken.strata_obj = lambda p, c: seen.append(p) or {"docs": [0, 1]}
 got = note_hoken.pick_docs({"shuffle": True, "max_docs": 2}, HK_DOCS, {HK_DOCS[1]["link"]}, note_hoken.random.Random(1))
 assert {d["link"] for d in got} == {d["link"] for d in HK_DOCS} and seen[0].index("疑義解釈") < seen[0].index("検討会")
 note_hoken.strata_obj = hk_strata
+# 作り置きの見出し画像: 名前順に、週ごとに1枚ずつ順番に
+pool = TMP / "pool"
+pool.mkdir(exist_ok=True)
+for nm in ("2-b.png", "1-a.png"):
+    (pool / nm).write_bytes(nm.encode())
+mon = dt.date(2026, 12, 7)
+picks = [note_hoken.pool_image({"cover_pool": str(pool)}, mon + dt.timedelta(weeks=k)).name for k in range(3)]
+assert sorted(picks[:2]) == ["1-a.png", "2-b.png"] and picks[2] == picks[0]
+assert note_hoken.pool_image({"cover_pool": str(pool)}, mon) == note_hoken.pool_image({"cover_pool": str(pool)}, mon + dt.timedelta(days=4)) \
+    or (mon.toordinal() // 7) != ((mon + dt.timedelta(days=4)).toordinal() // 7)
+assert note_hoken.pool_image({}, mon) is None and note_hoken.pool_image({"cover_pool": str(TMP / "none")}, mon) is None
 print("✅ note_hoken")
 
 # ---------- qa_deep（疑問深堀り）：患者情報の確認・解釈・資料・まとめ・音声の枠 ----------

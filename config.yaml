@@ -877,6 +877,9 @@ note_hoken:
   #   lookback_days: 候補にする資料の古さ。令和8年度改定（2026年3月〜）の告示・通知・疑義解釈を全部入れる
   #   history_in_prompt: テーマを決めるときに見せる過去の号の数（3つの号で共通の履歴。重ならないように）
   #   extra_rules: Q&A を書くときの決まりに足すもの
+  #   cover_pool: 見出し画像の作り置きのフォルダ（png を名前順に、週ごとに1枚ずつ順番に使う。無ければ水曜号と同じ絵）。
+  #               マグリット「イメージの裏切り」風に、薬・医科の物と「Hoc non est pecunia.」（これはお金ではない）（2026-12-02 本人）。
+  #               足すときは ComfyUI で作ってフォルダに置くだけ（レイアウトの JSON は .local/note_covers/hoken-ika/issue/）
   editions:
     mon:
       enabled: true
@@ -884,6 +887,7 @@ note_hoken:
       title: note 下書き（月曜・医科）
       magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（医科）
+      cover_pool: .local/note_covers/hoken-ika/issue/pool/mon
       issue_title: "【病院の算定・医科】{theme}"
       audio_title: "病院の算定・医科：{theme}（AI音声）"
       focus: 病院の医科の診療報酬のうち薬剤以外（入院基本料と入院基本料等加算、ハイケアユニット・地域包括医療病棟・地域包括ケア病棟などの特定入院料、短期滞在手術等基本料、DPC と包括の範囲、手術・処置、医療安全対策加算・感染対策向上加算などの体制の加算、転棟・病床管理のルールなど）
@@ -908,6 +912,7 @@ note_hoken:
       title: note 下書き（金曜・薬）
       magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（薬）
+      cover_pool: .local/note_covers/hoken-ika/issue/pool/fri
       issue_title: "【病院の算定・薬】{theme}"
       audio_title: "病院の算定・薬：{theme}（AI音声）"
       focus: 病院薬剤師が関わる医科の診療報酬（薬剤管理指導料、退院時薬剤情報管理指導料、病棟薬剤業務実施加算、入院中・退院時の投薬と処方、注射の算定、包括に含まれる薬剤・含まれない薬剤、在宅自己注射指導管理料と注射薬・材料、外来化学療法、薬剤関連の加算など）
