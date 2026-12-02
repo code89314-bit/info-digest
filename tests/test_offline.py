@@ -1155,6 +1155,32 @@ md = r["md"].read_text(encoding="utf-8")
 assert md.index("今回の3行") < md.index("ここに note の目次") < md.index("## よくある疑問") < md.index("## 根拠資料")
 assert "審査支払機関" in md and "- 第8回検討会" not in md
 assert not common.load_state("note_hoken")                           # dry-run は使った資料を記録しない
+assert "病院・薬局の薬剤師の業務（調剤" in STRATA[0] and "今週のテーマ" in STRATA[1]   # 水曜号の言い回しは前のまま
+
+# 月曜号・金曜号（editions）: 曜日で号を選び、言い回し・題・決まりを上書きする
+HKE = {**HKCFG, "editions": {"fri": {"weekday": 4, "title": "note 下書き（金曜・薬）", "issue_title": "【病院の算定・薬】{theme}",
+                                     "focus": "病院薬剤師が関わる医科の診療報酬", "issue_name": "今回の金曜号",
+                                     "shuffle": True, "extra_rules": ["DPC と出来高を分けて書く。"]},
+                             "mon": {"weekday": 0}}}
+assert note_hoken.edition_of(HKE, dt.date(2026, 12, 4), []) == "fri"            # 金曜
+assert note_hoken.edition_of(HKE, dt.date(2026, 12, 7), []) == "mon"            # 月曜
+assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), []) == ""               # 水曜 = 水曜号
+assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), ["--edition", "fri"]) == "fri"
+ecfg = note_hoken.edition_config(HKE, "fri")
+assert ecfg["edition"] == "fri" and "editions" not in ecfg and ecfg["style_file"] == HKCFG["style_file"]
+STRATA.clear()
+HK_ASKS.clear()
+r = note_hoken.make(ecfg, dt.date(2026, 12, 4), dry_run=True, with_audio=False, nb_factory=HokenNB)
+assert r["doc"]["title"] == "【病院の算定・薬】外来化学療法の加算"
+assert "病院薬剤師が関わる医科の診療報酬に関わる" in STRATA[0] and "今回の金曜号のテーマ" in STRATA[1]
+assert "- DPC と出来高を分けて書く。" in HK_ASKS[2]                                # Q&A の決まりに足す
+assert r["md"].name == "hoken-fri-20261204.md"
+# shuffle: 使っていない資料を先に、使い切ったら使った資料も候補に戻す
+seen = []
+note_hoken.strata_obj = lambda p, c: seen.append(p) or {"docs": [0, 1]}
+got = note_hoken.pick_docs({"shuffle": True, "max_docs": 2}, HK_DOCS, {HK_DOCS[1]["link"]}, note_hoken.random.Random(1))
+assert {d["link"] for d in got} == {d["link"] for d in HK_DOCS} and seen[0].index("疑義解釈") < seen[0].index("検討会")
+note_hoken.strata_obj = hk_strata
 print("✅ note_hoken")
 
 # ---------- qa_deep（疑問深堀り）：患者情報の確認・解釈・資料・まとめ・音声の枠 ----------
