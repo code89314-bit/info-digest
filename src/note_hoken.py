@@ -455,9 +455,26 @@ def check(doc: dict, style: dict, primary: list[str] | None = None) -> tuple[lis
 
 
 # ---- 画像・音声 ----
+def pool_image(cfg: dict, day: dt.date):
+    """作り置きの見出し画像（cover_pool のフォルダの png を名前順に、週ごとに1枚ずつ順番に使う）。無ければ None。
+    月曜号・金曜号はマグリット風「Hoc non est pecunia.」の連作（2026-12-02 本人。GPU を定時に使わないため作り置き）。"""
+    folder = cfg.get("cover_pool")
+    if not folder:
+        return None
+    files = sorted((ROOT / folder).glob("*.png"))
+    return files[(day.toordinal() // 7) % len(files)] if files else None
+
+
 def make_cover_image(cfg: dict, theme: str, day: dt.date, dest):
     if not cfg.get("cover_image", True):
         return None
+    src = pool_image(cfg, day)
+    if src:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(src.read_bytes())
+        return dest
+    if cfg.get("cover_pool"):
+        print(f"作り置きの見出し画像がありません（{cfg['cover_pool']}）。いつもの絵にします")
     sys.path.insert(0, str(ROOT / "scripts"))
     try:
         import make_cover
