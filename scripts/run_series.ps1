@@ -29,8 +29,10 @@ $tools = 'Skill Read Write Edit Glob Grep Bash PowerShell'
     ForEach-Object { Log $_ }
 Log "claude exit: $LASTEXITCODE"
 
-# A new episode script -> its NotebookLM audio (src\series_audio.py; 20-30 min; config series.audio). Added 2026-11-23.
-& $python (Join-Path $root 'src\series_audio.py') --started $started 2>&1 | ForEach-Object { Log $_ }
-
+# Tell Discord first (2026-12-03): the result, and for a new episode the fact-check request with the facts card.
 & $python (Join-Path $root 'src\series_notify.py') --started $started --log $log 2>&1 | ForEach-Object { Log $_ }
+
+# A new episode script -> its NotebookLM audio (src\series_audio.py; 20-30 min; config series.audio). Added 2026-11-23.
+# It posts the audio as soon as it is made, then stocks the note page on this PC (week folder, note\ep<n>.html) and posts it.
+& $python (Join-Path $root 'src\series_audio.py') --started $started 2>&1 | ForEach-Object { Log $_ }
 Log 'done'

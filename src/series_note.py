@@ -244,6 +244,15 @@ def remember_draft(week_dir: Path, key: str, url: str) -> None:
     f.write_text(json.dumps(have, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def write_local(week_dir: Path, key: str, doc: dict) -> None:
+    """<週>/note/<key>.json と .html（ブラウザで見られる形）を書く。note には送らない。"""
+    out = Path(week_dir) / "note"
+    out.mkdir(exist_ok=True)
+    (out / f"{key}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / f"{key}.html").write_text(f"<!doctype html><meta charset='utf-8'><h1>{html.escape(doc['title'])}</h1>\n"
+                                     + doc["body_html"], encoding="utf-8")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("week_dir")
@@ -257,12 +266,8 @@ def main() -> None:
     eps = [int(x) for x in a.eps.split(",") if x] or ([] if a.summary_eps else every)
     s_eps = [int(x) for x in a.summary_eps.split(",") if x] or eps or every
     docs = [(f"ep{n}", episode(d, n)) for n in eps] + ([("summary", summary(d, s_eps))] if a.summary else [])
-    out = d / "note"
-    out.mkdir(exist_ok=True)
     for key, doc in docs:
-        (out / f"{key}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-        (out / f"{key}.html").write_text(f"<!doctype html><meta charset='utf-8'><h1>{html.escape(doc['title'])}</h1>\n"
-                                         + doc["body_html"], encoding="utf-8")
+        write_local(d, key, doc)
         print(f"{key}: {doc['title']}（音声 {len(doc['audio'])}）", flush=True)
     if a.dry_run:
         return
