@@ -72,8 +72,12 @@
   → 正しい名前を言い直す。始めに詰まった名前は終わりでもまた詰まる。NotebookLM が再現しなくてもよい。
 - 読み上げソフト（Gemini・AivisSpeech・Irodori・MOSS）は比べたが使わない（2026-11-23）。メモは SKILL.md。
 - 読みがなは `{表記|よみ}`、辞書は `style/series_yomi.yaml`（音声に入れる前に外す。読みの記録として残す）。
-- 出力は `.local\series\<週ID>\`（Git に入らない）。公開は1週遅れで、本人が確かめてから6本まとめて。
-- 自動の回の音声は、10MB 以下に縮めて Discord（`series.webhook_env`）にも貼る（`series.audio_discord`。note の下書きの音声は公開するまで聴けないため。2026-11-25 本人）。
+- 出力は `.local\series\<週ID>\`（Git に入らない）。**作る（毎日 14:00）と出す（毎日 12:00）は別の予定で、作り置きがたまっていく**（2026-12-03 本人）。
+  - 確かめは Discord の**マガジンチェックのチャンネル**（`series.review_channel_env`、.env の `DISCORD_SERIES_CHANNEL_ID`。Bot が投稿）。出来次第出す: 台本ができたら事実チェックのお願い（事実カードを添付、`src/series_review.py`）→ 音声 → note に出す形（`<週>\note\ep<n>.html`、PC に作り置き）。
+  - 本人が投稿に「OK」と返信した回だけ公開する（`<週>\note\approved.json`。取り消しは「保留」）。OK は本人が付ける（Claude が代わりに付けない）。
+  - 公開は**2週に1シリーズ**（`series.publish`: 起点 2026-11-30・every_weeks 2）。始めたらそのシリーズが終わるまで1日1本（`src/series_publish_daily.py`）。note の下書きは使わず、公開の日に PC の記事から作ってその場で公開しマガジンに追加。
+  - シリーズの初回の扉絵・マガジンは本人が Claude と相談して決める。開始の3日前から、扉絵が無い・次のシリーズが無いと Discord で知らせる。
+- 自動の回の音声は、10MB 以下に縮めて Discord（マガジンチェックのチャンネル。無ければ `series.webhook_env`）にも貼る（`series.audio_discord`。2026-11-25 本人）。
 - 音声の読み間違い（2026-11-26 本人）: 聴いて気づいたら週のフォルダの `ep<n>-yomi.txt` に「表記：音声の読み → 正しい読み」と1行ずつ書く → `series_note.py` が記事の「音声で聞く」の下に「【今日の読み間違え】」として入れる（毎日のニュースの記事と同じ形。雛形 `.claude/skills/series-script/reference/yomi-template.txt`）。
 - **読み間違いは Discord の返信で**（2026-11-26 本人）: 記事・音声の投稿に「表記:音声の読み|正しい読み」（例 `HER2:ヘルツー|ハーツー`）と返信 → Bot（`src/yomi_errata.py`）が `style/nlm_yomi.yaml` に足し、note の記事の「【今日の読み間違え】」に1行足して「更新する」（連載の音声の投稿なら `ep<n>-yomi.txt` に足す）。
   勘違いだったら「取り消し:表記」（例 `取り消し:IMiDs`）→ 辞書から消す（連載の音声の投稿への返信なら `ep<n>-yomi.txt` からも）。note の記事の行は手で消す（2026-11-27 本人）。

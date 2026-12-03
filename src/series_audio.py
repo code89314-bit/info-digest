@@ -50,8 +50,34 @@ def post_audio(cfg: dict, mp3: Path, n: int, title: str = "") -> None:
     ff = shutil.which("ffmpeg") or "ffmpeg"
     small = mp3.with_name(mp3.stem + "-discord.mp3")
     secs = podcast_nlm.compress(mp3, small, 9.5, ff)
-    msg = f"🎧 週の連載 第{n}回{(' ' + title) if title else ''}（約{secs / 60:.0f}分・NotebookLM の音声）"
-    common.post_discord_file(cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE", small, msg)
+    msg = (f"🎧 週の連載 第{n}回{(' ' + title) if title else ''}（約{secs / 60:.0f}分・NotebookLM の音声）\n"
+           "-# 読み間違いは「表記:音声の読み|正しい読み」と返信。事実・読み・出来栄えが全部よければ「OK」と返信"
+           "（取り消しは「保留」）。OK の付いた回だけ公開します")
+    import series_review
+    series_review.say(cfg, msg, small)
+
+
+def tell(cfg: dict, text: str) -> None:
+    """音声の結果を Discord に知らせる（2026-12-03 から、知らせは台本ができた時点で先に出すため、音声の失敗はここで言う）。"""
+    try:
+        import series_review
+        series_review.say(cfg, text)
+    except Exception as ex:   # noqa: BLE001
+        print("Discord に知らせられませんでした:", series_notify.mask(str(ex))[:200])
+
+
+def stock(d: Path, n: int, run: dict) -> None:
+    """note に出す手前まで（記事＋音声の html・json）を <週>/note/ep<n>.* に作り置く（2026-12-03 本人「PC に溜めておく」）。
+    公開の日には、読み間違いの追記なども入れて作り直してから出す（series_publish_daily.py）。"""
+    try:
+        import series_note
+        doc = series_note.episode(d, n)
+        series_note.write_local(d, f"ep{n}", doc)
+        run["stocked"] = True
+        import series_review
+        series_review.post_stock(common.load_config().get("series") or {}, d, n, run.get("audio_minutes"))
+    except Exception as ex:   # noqa: BLE001  作り置きができなくても、公開の日に作る
+        run["stock_error"] = str(ex)[:300]
 
 
 def script_title(d: Path, n: int) -> str:
@@ -89,11 +115,15 @@ def main() -> None:
                     run["audio_posted"] = True
                 except Exception as ex:   # noqa: BLE001  貼れなくても音声はできている
                     run["audio_post_error"] = series_notify.mask(str(ex))[:300]
+                    tell(cfg, f"🎧 週の連載 第{n}回の音声はできましたが、Discord に貼れませんでした（{run['audio_post_error']}）")
+            stock(d, n, run)
         else:
             tail = [ln for ln in out.strip().splitlines() if ln.strip()][-1:] or [f"exit {p.returncode}"]
             run["audio_error"] = tail[0][:300]
     except subprocess.TimeoutExpired:
         run["audio_error"] = f"{TIMEOUT // 60}分で終わらなかった"
+    if run.get("audio_error"):
+        tell(cfg, f"❌ 週の連載 第{n}回の音声を作れませんでした（{series_notify.mask(run['audio_error'])}）")
     series_notify.LAST.write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

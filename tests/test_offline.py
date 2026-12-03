@@ -1464,33 +1464,57 @@ assert series_note.yomi_html(_yd, 1) == ""
 assert series_note.yomi_html(_yd, 1) == "<p>【今日の読み間違え】<br>HER2：音声では「ヘアツー」→ 正しくは「ハーツー」<br>自由な一行</p>"
 print("✅ series note")
 
-# ---------- 週の連載: 1日1本ずつ公開（src/series_publish_daily.py。2026-11-29 本人） ----------
+# ---------- 週の連載: 2週に1シリーズ・OK の付いた回だけ公開（src/series_publish_daily.py。2026-12-03 本人） ----------
 import series_publish_daily as spd  # noqa: E402
-_wd = TMP / "week"
-(_wd / "note").mkdir(parents=True, exist_ok=True)
-(_wd / "audio").mkdir(parents=True, exist_ok=True)
-_w = {"title": "テスト週", "episodes": 3}
-_cfg = {"start": "2026-11-30"}
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 29))[0] == "none"                     # 開始日の前
-(_wd / "ep1-article.md").write_text("x", encoding="utf-8")
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[0] == "none"                     # 音声がまだ
-(_wd / "audio" / "ep1-nlm.mp3").write_bytes(b"x")
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[:2] == ("draft", 1)              # 下書きがまだ → 作るだけ
-series_note.remember_draft(_wd, "ep1", "https://editor.note.com/notes/n0123456789ab/edit/")
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[:2] == ("publish", 1)
-(_wd / "note" / "published_eps.json").write_text(json.dumps({"1": {"url": "u", "date": "2026-11-30"}}),
-                                                 encoding="utf-8")
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 11, 30))[0] == "none"                     # 1日1本
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 1))[:2] == ("none", 2)                # 第2回はまだ書けていない
-for n in (2, 3):
+import series_review  # noqa: E402
+import yomi_errata  # noqa: E402
+_anc = dt.date(2026, 11, 30)
+assert spd.next_slot(_anc, 2, None) == _anc
+assert spd.next_slot(_anc, 2, dt.date(2026, 12, 7)) == dt.date(2026, 12, 14)     # 前のシリーズが 12/7 に終わる → 12/14
+assert spd.next_slot(_anc, 2, dt.date(2026, 12, 14)) == dt.date(2026, 12, 28)    # 起点の日に終わったら次の起点
+_sd = TMP / "series"
+_wa, _wb = _sd / "20261125-a", _sd / "20261206-b"
+for _d in (_wa, _wb):
+    (_d / "note").mkdir(parents=True, exist_ok=True)
+    (_d / "audio").mkdir(parents=True, exist_ok=True)
+_weeks = {"20261120-old": {"title": "古い", "episodes": 7, "dir": str(_sd / "old")},
+          "20261125-a": {"title": "A", "episodes": 2, "dir": str(_wa)},
+          "20261206-b": {"title": "B", "episodes": 2, "dir": str(_wb)}}
+_pub = {"start": "2026-11-30", "every_weeks": 2, "first_week": "20261125-a"}
+assert spd.schedule(_weeks, _pub)[:1] == ("20261125-a",)                          # first_week より前の週は出さない
+assert spd.schedule(_weeks, _pub)[2] == _anc
+_wd, _w = _wa, _weeks["20261125-a"]
+assert spd.plan(_wd, _w, _anc, dt.date(2026, 11, 27))[0] == "remind"             # 3日前から: 扉絵がまだ
+assert spd.plan(_wd, _w, _anc, dt.date(2026, 11, 20))[0] == "none"               # まだ先
+(_wd / "cover").mkdir()
+(_wd / "cover" / "series_cover.png").write_bytes(b"x")
+assert spd.plan(_wd, _w, _anc, dt.date(2026, 11, 27))[0] == "none"               # 扉絵があれば知らせない
+assert spd.plan(_wd, _w, _anc, _anc)[:2] == ("hold", 1)                          # 記事・音声がまだ
+for n in (1, 2):
     (_wd / f"ep{n}-article.md").write_text("x", encoding="utf-8")
     (_wd / "audio" / f"ep{n}-nlm.mp3").write_bytes(b"x")
-    series_note.remember_draft(_wd, f"ep{n}", "https://editor.note.com/notes/n0123456789a%d/edit/" % n)
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 1))[:2] == ("publish", 2)
+_r = spd.plan(_wd, _w, _anc, _anc)
+assert _r[:2] == ("hold", 1) and "OK" in _r[2]                                    # OK がまだ → 出さない
+assert series_review.parse_review("OK") == "ok" and series_review.parse_review("ｏｋ！") == "ok"
+assert series_review.parse_review("保留") == "hold" and series_review.parse_review("OKです、でも") is None
+series_review.set_approved(_wd, 1, True, _anc)
+assert spd.plan(_wd, _w, _anc, _anc)[:2] == ("publish", 1)
+(_wd / "note" / "published_eps.json").write_text(json.dumps({"1": {"url": "u", "date": "2026-11-30"}}), encoding="utf-8")
+assert spd.plan(_wd, _w, _anc, _anc)[0] == "none"                                 # 1日1本
+assert spd.plan(_wd, _w, _anc, dt.date(2026, 12, 1))[:2] == ("hold", 2)           # 第2回は OK 待ち（途中でも止まる）
+series_review.set_approved(_wd, 2, True)
+series_review.set_approved(_wd, 2, False)
+assert "2" not in series_review.approved(_wd)                                     # 「保留」で外れる
 (_wd / "note" / "published_eps.json").write_text(
-    json.dumps({str(i): {"url": "u", "date": "2026-11-%d" % (29 + i)} for i in (1, 2, 3)}), encoding="utf-8")
-assert spd.plan(_wd, _w, _cfg, dt.date(2026, 12, 9))[0] == "none"                      # 全部公開ずみ
-print("✅ series publish daily")
+    json.dumps({"1": {"date": "2026-11-30"}, "2": {"date": "2026-12-01"}}), encoding="utf-8")
+assert spd.schedule(_weeks, _pub)[0] == "20261206-b"
+assert spd.schedule(_weeks, _pub)[2] == dt.date(2026, 12, 14)                     # A が 12/1 に終わる → 次の起点 12/14
+(_wb / "note" / "published_eps.json").write_text(
+    json.dumps({"1": {"date": "2026-12-14"}, "2": {"date": "2026-12-15"}}), encoding="utf-8")
+assert spd.schedule(_weeks, _pub) == (None, {}, dt.date(2026, 12, 28))            # 作り置きが尽きた → 次の起点を知らせる
+assert "（約" in series_review.factcheck_text(_wd, 3)                              # 返信先の回を読めるように
+assert yomi_errata.SERIES_POST.search(series_review.factcheck_text(_wd, 3, 22.0))
+print("✅ series publish (2週に1シリーズ・OK)")
 
 # ---------- 読み間違いの返信（src/yomi_errata.py） ----------
 import yomi_errata  # noqa: E402

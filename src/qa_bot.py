@@ -35,6 +35,7 @@ import comfy_client
 import gpu_mode
 import qa_deep
 import strata_chat
+import series_review
 import yomi_errata
 from common import load_state, save_state
 
@@ -160,6 +161,9 @@ class QABot(discord.Client):
     async def on_message(self, msg: discord.Message) -> None:
         if msg.author.bot or msg.author.id not in self.owners or msg.channel.id == self.luna_channel_id:
             return
+        if msg.reference and (what := series_review.parse_review(msg.content)):   # 連載の「OK」「保留」（2026-12-03 本人）
+            if await self.series_review(msg, what):
+                return
         if msg.reference and (yomi := yomi_errata.parse(msg.content)):   # 読み間違いの返信（どのチャンネルでも）
             self.loop.create_task(self.yomi_errata(msg, yomi))
             return
@@ -298,6 +302,23 @@ class QABot(discord.Client):
             log.exception("yomi errata")
             report = f"読み間違いを足せませんでした（{str(ex)[:200]}）"
         await msg.reply(f"📝 読み間違い「{yomi_errata.errata_line(*yomi)}」\n{report}", mention_author=False)
+
+    async def series_review(self, msg: discord.Message, what: str) -> bool:
+        """連載の事実チェック・音声の投稿への返信「OK」「保留」→ 公開してよい回の記録（src/series_review.py）。
+        返信先が連載の投稿でなければ何もせず False（ほかの「OK」の返事の邪魔をしない）。"""
+        try:
+            ref = msg.reference.resolved
+            if not isinstance(ref, discord.Message):
+                ref = await msg.channel.fetch_message(msg.reference.message_id)
+            text = "\n".join([ref.content] + [f"{e.title or ''} {e.description or ''}" for e in ref.embeds])
+            if not yomi_errata.SERIES_POST.search(text):
+                return False
+            report = await asyncio.to_thread(series_review.apply, text, what)
+        except Exception as ex:   # noqa: BLE001
+            log.exception("series review")
+            report = f"記録できませんでした（{str(ex)[:200]}）"
+        await msg.reply(report, mention_author=False)
+        return True
 
     async def yomi_undo(self, msg: discord.Message, word: str) -> None:
         """「取り消し:表記」→ 読みの辞書（と連載の ep<n>-yomi.txt）から消す（2026-11-27 本人）。"""

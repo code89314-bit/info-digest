@@ -2,8 +2,9 @@
 # daily at the time in config.yaml series.publish.at; 12:00 as of 2026-11-29).
 # src\series_publish_daily.py publishes the next unpublished episode of the week, adds it to the week's magazine
 # and posts the result to Discord (config.yaml series.webhook_env). One article per run, nothing else.
-# It only publishes a draft that already exists (the user checks drafts first); if the draft is missing it just
-# makes the draft and says so. Turn it off with series.publish.enabled: false in config.yaml.
+# Since 2026-12-03: one series every 2 weeks, then one episode a day until it ends. Only episodes the user marked
+# "OK" in Discord are published; no note drafts to check (the page is built from the PC copy and published at once).
+# Turn it off with series.publish.enabled: false in config.yaml.
 # NOTE: keep this file ASCII-only (Windows PowerShell 5.1 reads .ps1 as ANSI).
 param([switch]$DryRun)
 

@@ -678,24 +678,32 @@ series:
   run_at: "14:00"
   # できた・止まったの知らせを送る Discord（.env の名前）
   webhook_env: DISCORD_WEBHOOK_NOTE
+  # マガジンチェックのチャンネル（2026-12-03 本人）。.env にこの名前でチャンネルIDがあれば、連載の知らせ
+  # （事実チェックのお願い・音声・note に出す形・公開の結果）は Bot がこのチャンネルに出す。無ければ上の webhook_env。
+  # 投稿に「OK」と返信した回だけ公開する（取り消しは「保留」）。読み間違いは「表記:音声の読み|正しい読み」と返信
+  review_channel_env: DISCORD_SERIES_CHANNEL_ID
   # 台本ができたら続けて NotebookLM の音声も作る（2026-11-23 本人が決定。src/series_audio.py、20〜30分）。
   # 音声の枠（1日6本、学習・ニュース・ギモン深堀りと共通）を1本使う。false にすると台本だけ
   audio: true
   # できた音声を 10MB 以下に縮めて、上の webhook_env の Discord にも貼る（2026-11-25 本人。note の下書きの音声は
   # 公開するまで聴けないため）。false にすると貼らない
   audio_discord: true
-  # ---- 記事を1日1本ずつ公開する（2026-11-29 本人。タスク「info-digest series publish」）----
+  # ---- 記事を公開する（2026-11-29 本人。2026-12-03 に「2週に1シリーズ・作り置き」に変更。タスク「info-digest series publish」）----
   # src/series_publish_daily.py が毎日 at の時刻に1本だけ公開し、週のマガジンに追加して Discord に知らせます。
-  #   公開するのは「すでにある下書き」だけ（本人が確かめてから公開する決まりのため）。
-  #   その回の下書きがまだ無ければ、下書きだけ作って知らせ、公開はしません（次の日に公開されます）。
-  #   記事（ep<n>-article.md）か音声（audio/ep<n>-nlm.mp3）がそろっていない回は、その日は何もしません（回は進みません）。
+  #   作る（毎日 14:00）と出す（ここ）は別の予定。作ったものは PC にたまっていく（note の下書きは使わない）。
+  #   2週に1シリーズ始め、始めたらそのシリーズが終わるまで1日1本。順番は state.json の週IDの順。
+  #   Discord で「OK」の付いた回だけ公開します（無ければその日は出さずに知らせる。シリーズの途中でも止まる）。
+  #   記事（ep<n>-article.md）か音声（audio/ep<n>-nlm.mp3）がそろっていない回も、その日は出しません。
   # 止めたいときは enabled: false（タスクは残したままで止まります）。
   publish:
     enabled: true
-    # 公開する週（state.json の週ID）。空にすると、いちばん新しい週
-    week: 20261125-bevacizumab
-    # 第1回を公開する日（この日から1日1本）
+    # 公開の対象にする最初の週（state.json の週ID）。これより前の週（EGFR のパイロット版）は出さない
+    first_week: 20261125-bevacizumab
+    # 2週ごとの起点の日。シリーズはこの日から every_weeks 週ごとの日に始まる（前のシリーズが終わった後の最初の日）
     start: "2026-11-30"
+    every_weeks: 2
+    # シリーズを始める何日前から、扉絵が無い・次のシリーズが無いことを Discord で知らせるか
+    remind_days: 3
     # 公開する時刻（register_tasks.ps1 のタスクの時刻と合わせる）
     at: "12:00"
 

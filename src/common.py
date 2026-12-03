@@ -224,6 +224,35 @@ def post_channel(channel_env: str, content: str = "", embeds: list | None = None
             break
 
 
+def post_channel_file(channel_env: str, path: Path, content: str = "") -> None:
+    """Bot でチャンネル（ID は環境変数 channel_env）にファイルを1つ添付して投稿する。DRY_RUN=1 なら表示するだけ。
+    添付の上限はサーバーのブースト無しで 10MB。"""
+    path = Path(path)
+    if os.environ.get("DRY_RUN") == "1":
+        print("---- DRY_RUN (channel file) ----")
+        print(content, f"[{path.name} {path.stat().st_size / 1e6:.1f}MB]")
+        return
+    ch = os.environ.get(channel_env)
+    if not ch:
+        raise SystemExit(f"環境変数 {channel_env} が未設定です（.env にチャンネルIDを登録してください）")
+    payload = {"content": content, "allowed_mentions": {"parse": []}}
+    for attempt in range(4):
+        with open(path, "rb") as fh:
+            r = requests.post(f"{API}/channels/{ch}/messages", headers=_bot_headers(),
+                              data={"payload_json": json.dumps(payload, ensure_ascii=False)},
+                              files={"files[0]": (path.name, fh,
+                                                  mimetypes.guess_type(path.name)[0] or "application/octet-stream")},
+                              timeout=300)
+        if r.status_code == 429:
+            time.sleep(float(r.json().get("retry_after", 2)) + 0.5)
+            continue
+        if r.status_code >= 400:
+            print("Discord error:", r.status_code, r.text[:500])
+        r.raise_for_status()
+        return
+    raise RuntimeError("Discordへの添付がレート制限で失敗しました")
+
+
 def delete_channel_message(channel_env: str, message_id: str) -> bool:
     """post_channel で投稿したメッセージを消す。消せた（もう無い場合も含む）なら True。"""
     ch = os.environ.get(channel_env)

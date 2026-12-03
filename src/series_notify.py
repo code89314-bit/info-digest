@@ -89,7 +89,25 @@ def main() -> None:
     tail = ""
     if a.log and Path(a.log).exists():
         tail = "\n".join(Path(a.log).read_text(encoding="utf-8", errors="replace").splitlines()[-25:])
-    common.post_discord(cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE", embeds=[embed(read_last(started), tail)])
+    run = read_last(started)
+    e = embed(run, tail)
+    if not topics_left(cfg) and run and run.get("action") in ("prep", "none"):
+        e["description"] = (e["description"] + "\n⚠ 次に準備する題材がありません。config.yaml の series.weeks に足してください"
+                            "（扉絵・マガジンもあわせて相談してください）")[:3900]
+    import series_review
+    series_review.say(cfg, embeds=[e])
+    # 台本ができたら、音声を待たずに事実チェックを頼む（2026-12-03 本人「出来次第 Discord に」）
+    if run and run.get("status") == "ok" and run.get("action") == "ep" and run.get("week") and run.get("episode"):
+        d = common.ROOT / ".local" / "series" / str(run["week"])
+        series_review.post_factcheck(cfg, d, int(run["episode"]), run.get("minutes"))
+
+
+def topics_left(cfg: dict) -> list[str]:
+    """config の series.weeks のうち、まだ準備していない（state.json に無い）題。"""
+    st = common.ROOT / ".local" / "series" / "state.json"
+    weeks = (json.loads(st.read_text(encoding="utf-8")).get("weeks") or {}) if st.exists() else {}
+    have = {str(w.get("title")) for w in weeks.values()}
+    return [str(w.get("title")) for w in cfg.get("weeks") or [] if str(w.get("title")) not in have]
 
 
 if __name__ == "__main__":
