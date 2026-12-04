@@ -1,0 +1,97 @@
+{
+ "name": "b8-margin",
+ "width": 1280,
+ "height": 672,
+ "seeds": [
+  18,
+  19,
+  20
+ ],
+ "caption": "A Japanese kacho-e woodblock print with the bold graphic look of hanafuda flower cards: flat saturated areas of color, thick crisp black outlines, visible wood grain and washi paper texture, bokashi gradient sky from deep Prussian blue at the top to cream below. (photo:-2) (3d:-2) Elegant, restrained composition with generous empty space (ma): a yew branch with dark green needle leaves, three vermilion arils and one golden aril, and a white-eye bird sit in the upper left part of the picture, and the leaf sprays end naturally with tapered tips. The right side and the lower part are calm open washi paper with only the soft bokashi gradient, nothing else. In the lower left corner is a classic ukiyo-e title cartouche: a rectangular pale yellow label with a thin red border, the title brushed in bold black sumi ink brush strokes.",
+ "negative": "photo, photorealistic, 3d render, cgi, anime, cartoon, people, human faces, more than one bird, flowers, medical illustration, anatomy, pills, syringe, misspelled text, garbled characters, extra text, kanji, watermark, frame, signature, seal stamp, pomegranate, persimmon, round closed fruit, cherry, huge fruit, oversized berries, second branch, extra leaves in the empty area, extra berries, extra bird",
+ "boxes": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 672,
+   "type": "obj",
+   "desc": "Washi paper with bokashi gradient, Prussian blue at top fading to cream.",
+   "palette": [
+    "#1F3A5F",
+    "#EFE6D2"
+   ]
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "w": 896,
+   "h": 420,
+   "type": "obj",
+   "desc": "Yew branch with dark green needle leaf sprays ending in natural tapered tips.",
+   "palette": [
+    "#24442F",
+    "#3E6B45",
+    "#5A3A26"
+   ]
+  },
+  {
+   "x": 140,
+   "y": 182,
+   "w": 237,
+   "h": 168,
+   "type": "obj",
+   "desc": "Exactly three vermilion yew arils.",
+   "palette": [
+    "#D6382A",
+    "#F05A3C"
+   ]
+  },
+  {
+   "x": 686,
+   "y": 343,
+   "w": 98,
+   "h": 105,
+   "type": "obj",
+   "desc": "One golden ochre yew aril hanging alone.",
+   "palette": [
+    "#C9962E",
+    "#E8B84A"
+   ]
+  },
+  {
+   "x": 294,
+   "y": 98,
+   "w": 266,
+   "h": 140,
+   "type": "obj",
+   "desc": "Japanese white-eye bird perched on the branch.",
+   "palette": [
+    "#7A8A2A",
+    "#F2D31B",
+    "#FFFFFF"
+   ]
+  },
+  {
+   "x": 60,
+   "y": 560,
+   "w": 330,
+   "h": 80,
+   "type": "text",
+   "text": "Taxane",
+   "desc": "Ukiyo-e title cartouche: rectangular pale yellow label with a thin red border, the word written in bold black sumi ink brush calligraphy strokes, woodblock printed.",
+   "palette": [
+    "#111111",
+    "#F2DC8C",
+    "#C0392B"
+   ]
+  }
+ ],
+ "old_label": [
+  0,
+  500,
+  310,
+  642
+ ],
+ "margin_strength": 1.0
+}
