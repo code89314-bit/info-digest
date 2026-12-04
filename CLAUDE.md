@@ -24,7 +24,7 @@
 - 本人が PC を使わない時間: 平日の 8:30〜12:00・14:00〜19:00（仕事・子どもの世話）。休日は一日じゅう使う可能性がある。
 
 ## 構成（自宅 PC で動く。Windows 11、RTX 4070 Ti SUPER 16GB、RAM 32GB）
-- **定時の配信**（Windows のタスク「info-digest …」）: 学習 4:00（NotebookLM の作業だけ先に。Discord への投稿は 5:50、`learn.post_at`）、AI ダイジェスト 5:30/5:35、がん薬物療法ニュース 6:00、朝のニュース＋横浜線沿線の欄（`src/local_events.py`）は 3:00 に作り置き（`-Phase prepare`、投稿しない）→ 6:40 に株式の欄（`src/market.py`、米国株の終値がそろってから）を足して投稿（`-Phase post`。作り置きが無ければいつもどおり作る）、週の連載の台本（14:00、`scripts/run_series.ps1`）、note 下書き（水 8:00・土 7:00。保険の号は 2026-12-02 から月・水・金の 8:00：月=病院の医科・水=保険と公費のギモン・金=病院の薬の算定、`note_hoken.editions`）、ギモン深堀りの音声は 8:00 から（`qa_bot.audio_reserve`）、note 毎日の記事（6:00 の回のあとに自動で公開、`src/note_daily.py`。2026-11-13 に本人が自動公開を決定。土曜は週刊号に任せて作らない）など。
+- **定時の配信**（Windows のタスク「info-digest …」）: 学習 4:00（NotebookLM の作業だけ先に。Discord への投稿は 5:50、`learn.post_at`）、AI ダイジェスト 5:30/5:35、がん薬物療法ニュース 6:00、朝のニュース＋横浜線沿線の欄（`src/local_events.py`）は 3:00 に作り置き（`-Phase prepare`、投稿しない）→ 6:40 に株式の欄（`src/market.py`、米国株の終値がそろってから）を足して投稿（`-Phase post`。作り置きが無ければいつもどおり作る）、週の連載の台本（14:00、`scripts/run_series.ps1`）、note 下書き（水 8:00・土 7:00。保険の号は 2026-12-02 から月・水・金の 8:00：月=病院の医科・水=保険と公費のギモン・金=病院の薬の算定、`note_hoken.editions`。2026-12-04 から作ったら自動で公開（`note_hoken.auto_publish`）: 水=無料、月・金=マスタープラン限定＋医科の保険・診療報酬マガジン、試し読みは「この記事について」だけ）、ギモン深堀りの音声は 8:00 から（`qa_bot.audio_reserve`）、note 毎日の記事（6:00 の回のあとに自動で公開、`src/note_daily.py`。2026-11-13 に本人が自動公開を決定。土曜は週刊号に任せて作らない）など。
 - **Discord Bot**（タスク「info-digest qa bot」、`scripts/run_qa_bot.ps1` のループで落ちても60秒で再起動）: `src/qa_bot.py`
   - ギモン深堀り（`src/qa_deep.py`）: 疑問 → NotebookLM で一次資料を調べて note の下書き。
     Strata が止まっていたら、理由（`gpu_mode.llm_down_reason`。例「ComfyUI が起動していますが、生成はしていません」）を出して、起動するか「はい／いいえ」で聞く（2026-11-26 本人）。

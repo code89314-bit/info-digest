@@ -34,8 +34,10 @@ def main() -> None:
         page.wait_for_timeout(5000)
         page.locator("input[type=file]").first.set_input_files(a.cover)
         page.wait_for_timeout(4000)
-        for name in ["保存", "完了", "適用", "決定"]:          # the crop dialog after choosing the image
-            b = page.get_by_role("button", name=name, exact=True)
+        dlg = page.locator("[role=dialog]:visible")          # the crop dialog after choosing the image
+        scope = dlg.last if dlg.count() else page            # (a hidden 保存 elsewhere on the page can come first)
+        for name in ["保存", "完了", "適用", "決定"]:
+            b = scope.get_by_role("button", name=name, exact=True)
             if b.count() and b.first.is_visible():
                 b.first.click()
                 page.wait_for_timeout(3000)

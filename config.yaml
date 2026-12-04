@@ -731,9 +731,8 @@ series:
     #   柱: 疫学、検診と公費補助、サブタイプの分岐（遺伝子型・ホルモン受容体・HER2 ほか）、アンスラサイクリンの蓄積毒性、
     #   ビシカントの漏出対策、レジメンの選択、乳癌学会が「補助」と言わず「術前・術後療法」と呼ぶ意義、術後のフォローの期間。
     #   再発・転移・切除不能は扱わない（このあと別のシリーズでつなげる）。brief に本人の言葉と要確認の点
-    #   magazine: マガジンの名前（2026-12-04 本人「乳がん:【周術期】」）。名前が題を含まないので、公開のときにこの名前で探す
-    #   （prep で state.json の週に写す）。扉絵は .local/series/_covers/breast-periop/series_cover.png（ローアングルの自由の女神）
-    - {type: structure, title: 周術期乳がん, notebook: breast, episodes: 8, brief: breast-periop.md, magazine: "乳がん: 【周術期】"}
+    #   マガジンは「乳がん: 【周術期乳がん】」（2026-12-04 作成、題を含むので magazine の指定は要らない）。扉絵は .local/series/_covers/breast-periop/series_cover.png（ローアングルの自由の女神）
+    - {type: structure, title: 周術期乳がん, notebook: breast, episodes: 8, brief: breast-periop.md}
   # あとでやる（2026-11-25 本人: EGFR を続けず、別の題材を挟んでから。必ずどこかでやる）。
   # 作る順に入れるときは weeks（ストック）の下に移す（weeks に置くと、前のシリーズが終わり次第、自動で準備が始まる）。
   #   - {type: class, title: 血管新生阻害薬, drugs: [サイラムザ, ザルトラップ]}
@@ -888,9 +887,16 @@ note_hoken:
   note_post:
     enabled: true
     headless: false
+  # 下書き保存のあと公開する（2026-12-04 本人「保険の号を今後も自動で公開」）。仕上げ（画像・目次・音声）が残った号は公開しない。
+  #   水曜号は無料で公開（マガジンなし）。月曜号・金曜号は editions で上書き（マスタープラン限定＋マガジン）。
+  #   plan: メンバーシップの「プラン限定公開」のプラン名。magazine: 名前にこれを含むマガジンに追加。
+  #   free_area: 試し読み（誰でも読める部分）。opening =「この記事について」だけ（本人が選んだ）。
+  #   自動で公開する号では、編集後記の「【任意：ご自身で一言…】」の欄は出さない。false で下書きだけ（前の動き）
+  auto_publish:
+    enabled: true
   # 月曜号・金曜号（2026-12-02 本人が決定）。同じタスク「info-digest note hoken」が月・水・金の 8:00 に動き、曜日で号を選ぶ。
   # 書かなかった項目は上の水曜号の設定を使う。病院だけ・医科だけ（調剤報酬・保険薬局・公費は扱わない）。
-  #   magazine: 公開するときに入れるマガジン（Discord の知らせに出すだけ。公開とマガジンへの追加は本人が手で行う）。
+  #   magazine: 号のマガジン（Discord の知らせに出す。公開とマガジンへの追加は auto_publish が行う）。
   #             月曜号・金曜号は「医科の保険・診療報酬マガジン」（2026-12-02 本人が作成。同日、メンバーシップ特典にした）
   #   weekday:  0=月 … 6=日
   #   focus / outline_focus / reader / issue_name / theme_rules: Strata・NotebookLM に渡す「どの範囲から選ぶか」
@@ -908,6 +914,11 @@ note_hoken:
       title: note 下書き（月曜・医科）
       magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（医科）
+      auto_publish:   # マスタープラン（¥500）の特典。試し読みは「この記事について」だけ（2026-12-04 本人）
+        enabled: true
+        plan: マスタープラン
+        magazine: 医科の保険・診療報酬マガジン
+        free_area: opening
       cover_pool: .local/note_covers/hoken-ika/issue/pool/mon
       issue_title: "【病院の算定・医科】{theme}"
       audio_title: "病院の算定・医科：{theme}（AI音声）"
@@ -933,6 +944,11 @@ note_hoken:
       title: note 下書き（金曜・薬）
       magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
       label: 病院の算定（薬）
+      auto_publish:   # マスタープラン（¥500）の特典。試し読みは「この記事について」だけ（2026-12-04 本人）
+        enabled: true
+        plan: マスタープラン
+        magazine: 医科の保険・診療報酬マガジン
+        free_area: opening
       cover_pool: .local/note_covers/hoken-ika/issue/pool/fri
       issue_title: "【病院の算定・薬】{theme}"
       audio_title: "病院の算定・薬：{theme}（AI音声）"

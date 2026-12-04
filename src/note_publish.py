@@ -1,9 +1,11 @@
-"""note に週刊号を「下書き保存」する（週刊号・保険の話・疑問深堀りは公開しない。最終確認と公開はユーザーが手で行う）。
+"""note に週刊号を「下書き保存」する（週刊号・疑問深堀りは公開しない。最終確認と公開はユーザーが手で行う。
+保険の号は 2026-12-04 から自動で公開する: publish_draft）。
 
 note には公式の投稿APIが無いので、Playwright で note 専用のブラウザ（プロファイル）を操作する。
 ログインは最初に1回だけ手で行い（--login）、ログイン状態はこのプロファイル（.local/note_profile）に残す。
 ふだん使いの Chrome のログイン情報・Cookie には触らない。save_draft が押すのは「下書き保存」だけ。
-「公開に進む」「投稿する」を押すのは save_and_publish だけ（毎日のニュース note_daily.py。2026-11-13 に本人が自動公開を決定）。
+「公開に進む」「投稿する」を押すのは save_and_publish（毎日のニュース note_daily.py。2026-11-13 に本人が自動公開を決定）、
+publish_with_magazine（週の連載）、publish_draft（保険の号。2026-12-04 本人が自動公開を決定）。
 
 準備（1回だけ）:
     .venv\\Scripts\\python.exe -m playwright install chromium
@@ -378,6 +380,80 @@ def publish_with_magazine(edit_url: str, magazine: str, tags: list[str] | None =
             raise
         except Exception as ex:
             raise RuntimeError(f"{ex}（画面: {_shot(page, 'publish-magazine-error')}）") from ex
+        finally:
+            ctx.close()
+
+
+def _choose_free_line(page, free_before: str) -> None:
+    """試し読みエリアの画面で、free_before の文字を含む段落の直前の「ラインをこの場所に変更」を押す
+    （そこより上が誰でも読める部分、下がメンバーだけ）。"""
+    mark = page.get_by_text(free_before, exact=False).first
+    mark.wait_for(timeout=30000)
+    my = mark.bounding_box()["y"]
+    btns = page.get_by_role("button", name="ラインをこの場所に変更")
+    best = None
+    for i in range(btns.count()):
+        box = btns.nth(i).bounding_box()
+        if box and box["y"] < my:
+            best = btns.nth(i)
+    if best is None:
+        raise RuntimeError(f"試し読みのラインを引く場所が見つかりません（「{free_before}」の前）")
+    best.scroll_into_view_if_needed()
+    best.click()
+    page.wait_for_timeout(2000)
+
+
+def publish_draft(edit_url: str, *, magazine: str = "", plan: str = "", free_before: str = "",
+                  tags: list[str] | None = None, dry_run: bool = False) -> tuple[str, str]:
+    """下書きを公開する（保険の号の自動公開。2026-12-04 本人が決定）。
+    magazine: 名前にこれを含むマガジンに追加。plan: メンバーシップの「プラン限定公開」でこのプランに追加し、
+    free_before の文字を含む段落の前に試し読みのラインを引く（ラインより上だけ誰でも読める）。
+    記事タイプ（無料/有料）は触らない。戻り値は（記事のURL, 状態のメモ）。dry_run なら投稿の直前で止める。"""
+    from playwright.sync_api import sync_playwright
+    with _profile_lock(), sync_playwright() as p:
+        ctx = _context(p, False)
+        page = ctx.new_page()
+        try:
+            page.goto(edit_url, wait_until="domcontentloaded")
+            page.wait_for_timeout(8000)
+            if "/login" in page.url:
+                raise NeedLogin("note のログインが切れています（このPCで `python src/note_publish.py --login`）")
+            _open_publish(page)
+            if tags:
+                _add_tags(page, tags)
+            notes = []
+            if magazine:
+                notes.append("マガジン=" + add_to_magazine(page, magazine))
+            if plan:
+                tab = page.get_by_role("checkbox", name="メンバーシップ", exact=True).first
+                if tab.get_attribute("aria-checked") != "true":
+                    tab.click()
+                    page.wait_for_timeout(1500)
+                row = page.locator("div", has_text=plan).filter(has=page.get_by_role("button", name=re.compile(r"^追加"))).last
+                btn = row.get_by_role("button", name=re.compile(r"^追加")).first
+                btn.wait_for(timeout=15000)
+                if btn.inner_text().strip() != "追加済":
+                    btn.click()
+                    page.wait_for_timeout(2000)
+                if btn.inner_text().strip() != "追加済":
+                    raise RuntimeError(f"メンバーシップの「{plan}」に追加できませんでした")
+                notes.append(f"{plan}限定")
+                area = page.get_by_role("button", name="試し読みエリアを設定")
+                if area.count() and area.first.is_visible():
+                    area.first.click()
+                    page.wait_for_timeout(5000)
+                    if not free_before:
+                        raise RuntimeError("試し読みのラインの場所（free_before）がありません")
+                    _choose_free_line(page, free_before)
+                    notes.append(f"試し読み=「{free_before}」の前まで")
+            _shot(page, "publish-draft")
+            if dry_run:
+                return edit_url, "dry-run: " + "・".join(notes)
+            return _press_post(page), "・".join(notes) or "無料で公開"
+        except NeedLogin:
+            raise
+        except Exception as ex:
+            raise RuntimeError(f"{ex}（画面: {_shot(page, 'publish-draft-error')}）") from ex
         finally:
             ctx.close()
 
