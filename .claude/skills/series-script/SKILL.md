@@ -116,6 +116,7 @@ notebooklm list --json         # 認証の確認
    `structure`（構造系）/ `class`（クラス追跡）/ `drug`（ドキュメンタリー）。流れは `reference/arcs.md`。
    **`brief` があれば `.local\series\briefs\<brief>` を最初に読む**（本人の構成の注文。2026-11-30〜）。arcs.md の型より brief を優先し、構成表（plan.md）は brief の柱と回の組み立てに沿って書く。
    brief が資料の置き場所（例 `.local\series\pdf\<slug>\SOURCES.md`）を指していれば、そこにある PDF・URL を必ず入れる。
+   **扉絵が先にできていれば**（`.local\series\_covers\<slug>\series_cover.png`。例 タキサン = `_covers\taxane`）、週のフォルダの `cover\series_cover.png` に写す。
 2. ノートブックを作る: `notebooklm create "連載：<title>" --json`。
 3. 資料を入れる（type ごと。`reference/arcs.md` の「資料」）:
    - ウェブ調査（deep を1回）: `notebooklm source add-research "<調査の指示>" --mode deep --import-all --notebook <ID>`
@@ -186,9 +187,14 @@ notebooklm list --json         # 認証の確認
 ## 扉絵（シリーズの見出し画像）とマガジン（2026-11-28 本人「いつでも作れるように」）
 シリーズに1枚（`<週>\cover\series_cover.png`）。記事の見出しとマガジンの画像に同じ絵を使う。**毎回本人がディレクションする**（作風も本人が決める）。
 - これまで: EGFR = モンドリアン風（エクソン18〜21の柱。19=黒い欠け、20=細い黄、21=赤、18=青＋「EGFR」）、
-  ベバシズマブ = 印象派風（夕暮れの川の支流が赤く光る湖に集まる＝血管が腫瘍に呼ばれる＋「Bevacizumab」）。
+  ベバシズマブ = 印象派風（夕暮れの川の支流が赤く光る湖に集まる＝血管が腫瘍に呼ばれる＋「Bevacizumab」）、
+  タキサン = 浮世絵の花鳥画・花札風（イチイの枝に赤い実3つ＝PTX・nab-PTX・DTX、離れた金の実1つ＝適応の違うカバジタキセル、
+  金の実を向くメジロ＋札「Taxane」。2026-12-04、週を作る前に `_covers\taxane` で作った。見本 `ukiyoe-taxane-*.json`）。
 - 決まり: スマホで幅200px ほどに縮んでも読める（大きな形・強い対比・焦点は1つ）。文字は最小（薬・遺伝子の名前だけ。長い題は記事のタイトルに任せる）。
   絵の中身はその週の芯の意味のある抽象（ありきたりな DNA のらせんなどは×）。人・顔・解剖図・注射器は入れない。
+- 構図（2026-12-04 本人）: **日の丸構図**（モチーフを真ん中）＝大きく訴求し、安定感を出す。**三分割構図**（縦横3つずつの線の交点に中心を寄せる）＝意味・余韻・ストーリー・動きを出す。
+  空ける側にも意味がある: **右が空く＝未来へ**、**左が空く＝過去へ**。シリーズの性格で選び、案ごとに「どの構図か・どちらを空けたか・その意味」を一言添える
+  （タキサン＝交点に寄せて右下を空けた）。
 - 手順:
   1. **GPU を ComfyUI に**（21:00〜25:00 は本人のコアタイムなので避ける。定時の前には戻す）:
      `powershell -NoProfile -ExecutionPolicy Bypass -File D:\Strata\scripts\comfy-mode.ps1`
@@ -201,6 +207,11 @@ notebooklm list --json         # 認証の確認
      1回目は3案×2枚、本人が「ほかも見たい」と言えば趣向の違う案を足す（ベバシズマブは9案から選んだ）。
   3. **比べる一覧**: `scripts/cover_sheet.py <png...> --out <週>\cover\sheet.png [--first D]`（各案の右上にスマホ大の縮小つき）→
      SendUserFile で本人に送り、記号と一言の説明・縮んだときの見え方・おすすめを添えて選んでもらう。直しの指示があれば JSON を直して作り直す。
+     - MOSS は「小さく」の指示（箱を小さくする・SMALL と書く）をあまり聞かない。物を小さく見せたいときは「引きで（wide view）」「枝が画面を横切る」と書く。
+     - **気に入った絵の構図を動かす**（タキサンで本人が「枠を右下に寄せて」「品よく余白を」）: 寄せるのは右下を切り取って拡大する（札は元の位置に戻す）。
+       余白を足すのは `scripts/cover_outpaint.py <元.png> <layout.json> <出力先> <縮める率> <seed>...`（縮めて左上に置き、余白と葉先をモデルに描き足させる。
+       layout に `old_label` = 元の絵の札の箱）→ 空の色むら・継ぎ目は `scripts/cover_clean_margin.py <元.png> <描き足した.png> <率> <出力.png>` で消す
+       （余白の空と和紙を元の絵の右端の色と質感で作り直し、葉先と札だけ重ねる）。本人は「大きさ・バランス」で 70% を選んだ。等倍で継ぎ目を確かめてから見せる。
   4. 決まったら `series_cover.png` に写す。**Strata に戻す**: `docker stop comfyui` →
      `D:\Strata\terminal\current\bin\strata.cmd launch --preset 'Qwen36 32K' --no-tui --yes`（別窓で）→ `D:\Strata\comfy-mode.flag` を消す →
      `http://127.0.0.1:8080/health` が返るまで確かめる（llm-mode.ps1 は Docker を丸ごと止めるので使わない）。

@@ -1,0 +1,90 @@
+{
+ "name": "b5-yew-tiny",
+ "width": 1280,
+ "height": 672,
+ "seeds": [
+  18,
+  19,
+  20
+ ],
+ "caption": "A Japanese kacho-e woodblock print with the bold graphic look of hanafuda flower cards: flat saturated areas of color, thick crisp black outlines, very simple shapes, visible wood grain and washi paper texture, bokashi gradient sky from deep Prussian blue at the top to cream below. Simple bold composition that stays readable as a tiny phone thumbnail. (photo:-2) (3d:-2) (anatomy:-2) One elegant branch of a yew tree (Taxus) with flat dark green needle leaves arcs in from the left. Four yew arils hang from it, drawn botanically correct: the arils are TINY, each only about half the size of the bird's head, like small beads, a plump rounded fleshy cup with a small opening at the bottom, with a dark olive-brown seed visible in the open hole at the bottom (not a round fruit, not a pomegranate, not a persimmon). Exactly three are bright vermilion and hang close together in a small cluster; the fourth hangs alone on a separate twig further right and is deep golden ochre instead of red. In the lower left is a classic ukiyo-e title cartouche: a rectangular pale yellow label with a thin red border, the title brushed in bold black sumi ink brush strokes. A Japanese white-eye bird (mejiro), clearly larger than the small berries, perches on the branch between the red arils and the golden one, facing the golden aril: olive-green back, yellow throat, bright white ring around its black eye, drawn flat and simple like on a hanafuda card.",
+ "negative": "photo, photorealistic, 3d render, cgi, anime, cartoon, people, human faces, more than one bird, flowers, medical illustration, anatomy, pills, syringe, misspelled text, garbled characters, extra text, kanji, watermark, frame, signature, seal stamp, pomegranate, persimmon, round closed fruit, cherry, huge fruit, oversized berries",
+ "boxes": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 672,
+   "type": "obj",
+   "desc": "Washi paper with bokashi gradient, Prussian blue at top fading to cream.",
+   "palette": [
+    "#1F3A5F",
+    "#EFE6D2"
+   ]
+  },
+  {
+   "x": 0,
+   "y": 80,
+   "w": 1100,
+   "h": 420,
+   "type": "obj",
+   "desc": "Yew branch with flat dark green needle leaves, crisp woodblock outlines.",
+   "palette": [
+    "#24442F",
+    "#3E6B45",
+    "#5A3A26"
+   ]
+  },
+  {
+   "x": 340,
+   "y": 310,
+   "w": 140,
+   "h": 55,
+   "type": "obj",
+   "desc": "Exactly three tiny rounded vermilion yew arils in a small cluster, each about half the size of the bird's head, with a tiny dark seed showing at the bottom.",
+   "palette": [
+    "#D6382A",
+    "#F05A3C"
+   ]
+  },
+  {
+   "x": 940,
+   "y": 330,
+   "w": 50,
+   "h": 60,
+   "type": "obj",
+   "desc": "One tiny rounded golden ochre yew aril, half the size of the bird's head, with a tiny dark seed showing, hanging alone.",
+   "palette": [
+    "#C9962E",
+    "#E8B84A"
+   ]
+  },
+  {
+   "x": 560,
+   "y": 130,
+   "w": 280,
+   "h": 210,
+   "type": "obj",
+   "desc": "One small Japanese white-eye bird (mejiro) perched on the branch, olive-green back, yellow throat, white eye ring, flat hanafuda style with black outlines, facing right.",
+   "palette": [
+    "#7C9A3A",
+    "#E3C84A",
+    "#FFFFFF"
+   ]
+  },
+  {
+   "x": 60,
+   "y": 530,
+   "w": 380,
+   "h": 100,
+   "type": "text",
+   "text": "Taxane",
+   "desc": "Ukiyo-e title cartouche: rectangular pale yellow label with a thin red border, the word written in bold black sumi ink brush calligraphy strokes, woodblock printed.",
+   "palette": [
+    "#111111",
+    "#F2DC8C",
+    "#C0392B"
+   ]
+  }
+ ]
+}
