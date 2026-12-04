@@ -104,6 +104,7 @@ notebooklm list --json         # 認証の確認
 - 専門ノートのID: `.local\nlm_notebooks.json`（キー: lung, colorectal, onco, onco_support, hoken, hoken_history）。
 - 週の状態: `.local\series\state.json`（無ければ作る）:
   `{"weeks": {"<週ID>": {"title": ..., "type": ..., "notebook_id": ..., "done": [1,2], "dir": ..., "series_no": 2, "episodes": 7}}}`
+  （`series.weeks` の項目に `magazine` があれば、それも写す）
   `series_no` は週（シリーズ）ごとに1から通しの番号（1=EGFR、2=ベバシズマブ）。prep で次の番号を振る。
   **番号の決まりは `reference/script-format.md`「番号と次回予告の言い方」**（題には通し番号を付けない。1行ナビ＋マガジン＋内部 ID `S02E04`）。
   週ID は `YYYYMMDD-<slugの英数字>`（準備した日付）。出力フォルダは `.local\series\<週ID>\`。
@@ -223,6 +224,8 @@ notebooklm list --json         # 認証の確認
   3. **比べる一覧**: `scripts/cover_sheet.py <png...> --out <週>\cover\sheet.png [--first D]`（各案の右上にスマホ大の縮小つき）→
      SendUserFile で本人に送り、記号と一言の説明・縮んだときの見え方・おすすめを添えて選んでもらう。直しの指示があれば JSON を直して作り直す。
      - MOSS は「小さく」の指示（箱を小さくする・SMALL と書く）をあまり聞かない。物を小さく見せたいときは「引きで（wide view）」「枝が画面を横切る」と書く。
+     - 名画の作風（「ドラクロワ風」「モッサ風」）は名前だけだと別物になる（2026-12-04 本人「こんなタッチだっけ？」）。layout に `"refs": ["<画像>"]`（`"ref_strength"` 既定 1.0、0.6 でも十分効く）を書くと、参照画像を MOSS-Image Edit (PPM) で文字の読み取り側に見せて寄せられる。参照は `<_covers>\<slug>\refs\` に置く。パブリックドメインの絵はウィキメディアから、著作権の残る絵（モッサは2041年まで）は本人の写真を作風の参照にだけ使う。参照の構図・中身（裸体・死体など）も引っぱられるので、置きかえたい物は caption で言い直し、negative に入れる。
+     - 第4弾（周術期乳がん）: 旅行ポスター風、ローアングルの緑青の自由の女神、たいまつの炎がピンクリボン（本人は外した版より、リボンありの最初の案を選んだ）。
      - **気に入った絵の構図を動かす**（タキサンで本人が「枠を右下に寄せて」「品よく余白を」）: 寄せるのは右下を切り取って拡大する（札は元の位置に戻す）。
        余白を足すのは `scripts/cover_outpaint.py <元.png> <layout.json> <出力先> <縮める率> <seed>...`（縮めて左上に置き、余白と葉先をモデルに描き足させる。
        layout に `old_label` = 元の絵の札の箱）→ 空の色むら・継ぎ目は `scripts/cover_clean_margin.py <元.png> <描き足した.png> <率> <出力.png>` で消す
@@ -231,7 +234,8 @@ notebooklm list --json         # 認証の確認
      `D:\Strata\terminal\current\bin\strata.cmd launch --preset 'Qwen36 32K' --no-tui --yes`（別窓で）→ `D:\Strata\comfy-mode.flag` を消す →
      `http://127.0.0.1:8080/health` が返るまで確かめる（llm-mode.ps1 は Docker を丸ごと止めるので使わない）。
 - **マガジン**（週ごとに1つ、無料・**非公開**で作る。名前は本人に聞く。例「がん種: 【EGFR遺伝子変異陽性 非小細胞肺がん】」「薬: 【ベバシズマブ】」、同じ種類の薬を比べるシリーズは「並べて読む: 【タキサン】」（2026-12-04 本人。HER2 のような臓器横断は別の頭にする）。
-  `series_publish.py` は週の題（state.json の title）を含む名前で探すので、題を名前に入れる）:
+  `series_publish.py`・毎日の公開は週の題（state.json の title）を含む名前で探す。題を含まない名前にしたときは（例「乳がん: 【周術期】」、2026-12-04 本人）、
+  `series.weeks` の項目と state.json の週に `magazine: "<名前>"` を書く（prep で写す）:
   `.venv\Scripts\python.exe -X utf8 .claude\skills\series-script\scripts\note_magazine.py --title "<名前>" --desc "<説明>" --cover <週>\cover\series_cover.png --out <週>\cover`
   → まず `--go` なしで `magazine-form.png` を見て（無料・非公開・画像・題・説明）、よければ `--go`。できたマガジンの URL を本人に知らせる。
   説明文: 対象（がん薬物療法に関わる薬剤師向けの学習）・切り口と回数・一次資料に基づくこと・記事と AI 音声（NotebookLM）・個別の判断は原文で。

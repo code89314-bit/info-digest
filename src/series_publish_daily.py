@@ -152,7 +152,7 @@ def main() -> None:
         series_review.say(cfg, f"⏸ 連載（{title}）: {why}")
         return
     try:
-        url, state, edit = publish(week_dir, n, title)
+        url, state, edit = publish(week_dir, n, str(w.get("magazine") or title))   # 名前が題を含まないマガジンは magazine で指定
     except Exception as ex:   # noqa: BLE001
         series_review.say(cfg, f"❌ 連載（{title}）第{n}回を公開できませんでした（{str(ex)[:400]}）")
         raise
