@@ -21,6 +21,7 @@ $claude = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
 if (-not (Test-Path $claude)) { $claude = 'claude' }
 $env:Path += ";$env:APPDATA\Python\Python310\Scripts"   # notebooklm CLI
 $env:PYTHONIOENCODING = 'utf-8'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8    # read claude's UTF-8 output as UTF-8 (the log was garbled on 2026-12-04)
 
 $started = Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'
 Log "start: $Prompt"
