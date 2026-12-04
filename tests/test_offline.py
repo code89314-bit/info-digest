@@ -1164,6 +1164,13 @@ HKE = {**HKCFG, "editions": {"fri": {"weekday": 4, "title": "note 下書き（�
                                      "shuffle": True, "extra_rules": ["DPC と出来高を分けて書く。"]},
                              "mon": {"weekday": 0}}}
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 4), []) == "fri"            # 金曜
+# 保険の号の音声の投稿: note の URL が入り、読み間違いの返信がその記事に向かう（2026-12-04 本人）
+import yomi_errata  # noqa: E402
+_am = note_hoken.audio_message({"title": "note 下書き（金曜・薬）"}, "【病院の算定・薬】テスト",
+                               "https://editor.note.com/notes/n99b4782dacc5/edit/", 21.6)
+assert "約22分" in _am and "表記:音声の読み|正しい読み" in _am
+assert yomi_errata.find_target(_am, dt.datetime(2026, 12, 4, 9, tzinfo=yomi_errata.JST), "note 下書き（金曜・薬）") == ("note", "n99b4782dacc5")
+assert "記事:" not in note_hoken.audio_message({}, "t", "", 3)
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 7), []) == "mon"            # 月曜
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), []) == ""               # 水曜 = 水曜号
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), ["--edition", "fri"]) == "fri"

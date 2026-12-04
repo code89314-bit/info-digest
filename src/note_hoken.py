@@ -584,11 +584,13 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
 
     note_line = "html をブラウザで開き、全選択コピー → note に貼り付け"
     post = cfg.get("note_post") or {}
+    note_url = ""
     if post.get("enabled") and not dry_run:
         import note_publish
         try:
             url, todo = note_publish.save_draft(doc["title"], body_html(doc), audio=audio_info, cover=cover,
                                                 headless=post.get("headless", False))
+            note_url = url
             note_line = f"note に下書き保存しました（非公開）: {url}" + "".join(f"\n-# 未完了: {t}" for t in todo)
         except note_publish.NeedLogin as ex:
             note_line = f"note に下書き保存できませんでした: {ex}"
@@ -611,10 +613,45 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
         name = cfg.get("title") or "note 下書き"
         post_discord_file(webhook, md_path, content=content, username=name, avatar_url=cfg.get("avatar_url"))
         post_discord_file(webhook, html_path, username=name, avatar_url=cfg.get("avatar_url"))
+        if audio and cfg.get("audio_discord", True):
+            try:
+                post_audio(cfg, audio, doc["title"], note_url)
+            except Exception as ex:   # noqa: BLE001  音声を貼れなくても号はできている
+                print("音声を Discord に貼れませんでした:", str(ex)[:200])
     return {"doc": doc, "memo": memo, "md": md_path, "html": html_path, "plan": plan}
 
 
+def audio_message(cfg: dict, title: str, note_url: str, minutes: float) -> str:
+    """音声の投稿の文。note の URL を入れておくと、読み間違いの返信がその記事に入る（src/yomi_errata.py の NOTE_KEY）。"""
+    return (f"🎧 {cfg.get('title') or 'note 下書き'}の音声：{title}（約{minutes:.0f}分・NotebookLM の音声）\n"
+            + (f"-# 記事: {note_url}\n" if note_url else "")
+            + "-# 読み間違いは「表記:音声の読み|正しい読み」と返信（記事の「【今日の読み間違え】」と読みの辞書に入ります）")
+
+
+def post_audio(cfg: dict, mp3, title: str, note_url: str) -> None:
+    """音声を 9.5MB 以下に縮めて（<名前>-discord.mp3）、号の知らせと同じ Discord に貼る（2026-12-04 本人:
+    メンバーシップの保険の号も、連載と同じように音声を聴いて読み間違いを返信で直す）。"""
+    import shutil
+    from pathlib import Path
+    import podcast_nlm
+    mp3 = Path(mp3)
+    small = mp3.with_name(mp3.stem + "-discord.mp3")
+    secs = podcast_nlm.compress(mp3, small, 9.5, shutil.which("ffmpeg") or "ffmpeg")
+    name = cfg.get("title") or "note 下書き"
+    post_discord_file(cfg.get("webhook_env") or "DISCORD_WEBHOOK_NOTE", small,
+                      content=audio_message(cfg, title, note_url, secs / 60), username=name, avatar_url=cfg.get("avatar_url"))
+
+
 def main(argv: list[str]) -> None:
+    if argv[:1] == ["--post-audio"]:   # 作った号の音声をあとから貼る: --post-audio <stem>（例 hoken-fri-20261204）<note の URL>
+        cfg = ai_digest.section_config(SECTION)
+        stem = argv[1]
+        m = re.match(r"hoken-(?:(\w+)-)?\d{8}$", stem)
+        cfg = edition_config(cfg, m.group(1)) if m and m.group(1) else cfg
+        d = ROOT / (cfg.get("out_dir") or ".local/note_drafts")
+        title = json.loads((d / f"{stem}.json").read_text(encoding="utf-8"))["title"]
+        post_audio(cfg, d / f"{stem}.mp3", title, argv[2] if len(argv) > 2 else "")
+        return
     cfg = ai_digest.section_config(SECTION)
     if not cfg:
         raise SystemExit(f"config.yaml に {SECTION}: がありません")

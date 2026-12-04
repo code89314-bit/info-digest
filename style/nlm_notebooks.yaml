@@ -108,7 +108,7 @@ notebooks:
     name: しらべ：がん薬物療法
     # いまは「周術期と再発・切除不能で、治療ラインがどう変わるか」まで。レジメンごとの量・スケジュール・中止基準などの詳細は、
     # あとでがん種ごとのノートに分ける（それまでは各薬の適正使用ガイドを見る）
-    description: 肺・大腸・肉腫・膵胆肝・泌尿器・婦人科以外のがん種（乳・胃・食道・頭頸部・造血器など）の薬物療法（周術期と再発・切除不能での治療ライン、各ラインのレジメン、バイオマーカー・コンパニオン診断による選び方、診療ガイドラインの推奨、個々の抗がん薬の適正使用）
+    description: 肺・大腸・乳・肉腫・膵胆肝・泌尿器・婦人科以外のがん種（胃・食道・頭頸部・造血器など）の薬物療法（周術期と再発・切除不能での治療ライン、各ラインのレジメン、バイオマーカー・コンパニオン診断による選び方、診療ガイドラインの推奨、個々の抗がん薬の適正使用）
     persona: |
       あなたはがん薬物療法に詳しい病院薬剤師の相談役です。がん種ごとの「治療ラインの全体像」を答えます。
       答え方（がん種ごとに、資料にあるものだけ）:
@@ -189,6 +189,91 @@ notebooks:
       - 肺癌診療ガイドライン2025年版（日本肺癌学会）の非小細胞肺癌の薬物療法（IV期の1次治療・2次治療以降、術前・術後補助療法）と小細胞肺癌の薬物療法。学会の一次資料
       - 肺癌患者における遺伝子検査・バイオマーカー検査の手引き（EGFR・ALK・ROS1・BRAF・MET・RET・KRAS・HER2・PD-L1）とコンパニオン診断。日本肺癌学会の一次資料
       - 肺癌の主な分子標的薬・免疫チェックポイント阻害薬（オシメルチニブ、アレクチニブ、ペムブロリズマブ、デュルバルマブ、アテゾリズマブ）の PMDA 適正使用ガイド
+  breast:
+    name: しらべ：乳がん
+    description: 乳がんの薬物療法（術前・術後療法と転移・再発の治療ライン、ホルモン受容体・HER2・BRCA・PD-L1 などのサブタイプとコンパニオン診断、レジメンの量・スケジュール・中止基準、乳がん検診・遺伝性乳癌、術後のフォローアップ）
+    persona: *cancer
+    folder: .local/guidelines/breast
+    # 乳癌診療ガイドライン2026年版（日本乳癌学会 WEB版、全文公開）の薬物療法の全部と、治療総説・検診・遺伝・病理の関係する所（2026-12-04）
+    urls:
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/ys1/   # フローチャート
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq1/   # 閉経前ホルモン受容体陽性乳癌に対する術後内分泌療法として，タモキシフェンまたはタ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq2/   # 閉経後ホルモン受容体陽性乳癌に対する術後内分泌療法として，アロマターゼ阻害薬また
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq1/   # ホルモン受容体陽性非浸潤性乳管癌に対して，乳房部分切除術後の内分泌療法は推奨され
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq2/   # 閉経前ホルモン受容体陽性乳癌に対する術後内分泌療法として，LH-RHアゴニストと
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq3/   # 浸潤性乳癌に対して，術後5年間の内分泌療法後に内分泌療法の追加投与は推奨されるか
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq4/   # ホルモン受容体陽性HER2陰性乳癌に対する術後療法として，内分泌療法にS-1を併
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq5/   # ホルモン受容体陽性HER2陰性乳癌に対する術後療法として，内分泌療法にアベマシク
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq6/   # 生殖細胞系列BRCA病的バリアントを有する再発高リスク乳癌患者の術後療法として，
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq1/   # ホルモン受容体陽性HER2陰性浸潤性早期乳癌に対して，術前内分泌療法は勧められる
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq2/   # 浸潤径0.5 cm以下でリンパ節転移陰性のホルモン受容体陽性乳癌に対して，術後内
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq3/   # 周術期化学療法を行うHER2陰性乳癌に対して，アントラサイクリン系とタキサン系の
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq7/   # 術後化学療法を行うHER2陰性早期乳癌に対して，TC療法は推奨されるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq8/   # 化学療法を行うHER2陰性早期乳癌に対して，dose-dense化学療法は推奨さ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq9/   # 術前化学療法で病理学的完全奏効（pCR）が得られなかったHER2陰性乳癌に対する
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq10/   # ホルモン受容体陽性HER2陰性の早期乳癌で、オンコタイプDXの再発スコアに基づく
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq4/   # 再発リスクの低いHER2陽性早期乳癌に対する術後薬物療法として，パクリタキセル＋
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq5/   # 術前薬物療法を行うHER2陽性早期乳癌に対して，アントラサイクリン系-タキサン系
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq6/   # 術前薬物療法で病理学的完全奏効（pCR）が得られなかったHER2陽性早期乳癌に対
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq11/   # 高齢者のHER2陽性早期乳癌に対する術後薬物療法として，トラスツズマブのみによる
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq12/   # 周術期化学療法を行うトリプルネガティブ乳癌に対して，化学療法にペムブロリズマブを
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq3/   # 術前薬物療法で病理学的完全奏効（pCR）が得られたHER2陽性早期乳癌に対する術
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq4/   # HER2陽性早期乳癌に対して，術後薬物療法を省略できる対象はあるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq5/   # 浸潤径1 cm以下・リンパ節転移陰性のトリプルネガティブ乳癌に対して，術後化学療
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq6/   # 乳癌術後フォローアップ中に，ctDNAを用いたMRD評価は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq7/   # 病理分類で特殊型と診断された乳癌では，組織型に応じた周術期薬物療法を行うことが勧
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/ys2/   # フローチャート
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq13/   # ホルモン受容体陽性HER2陰性転移・再発乳癌に対する一次内分泌療法として，内分泌
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq14/   # ホルモン受容体陽性HER2陰性転移・再発乳癌に対する一次内分泌療法として，内分泌
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq15/   # CDK4/6阻害薬を使用したホルモン受容体陽性HER2陰性転移・再発乳癌の二次内
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq16/   # CDK4/6阻害薬を使用したホルモン受容体陽性HER2陰性転移・再発乳癌の二次内
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq17/   # 生殖細胞系列BRCA病的バリアントを有する転移・再発乳癌患者に対して，オラパリブ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq18/   # 生殖細胞系列BRCA病的バリアントを有する転移・再発乳癌患者に対して，タラゾパリ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/bq8/   # HER2陰性転移・再発乳癌に対して，化学療法（ADC含む）は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq19/   # 化学療法歴のないホルモン受容体陽性HER2低発現および超低発現の転移・再発乳癌に
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq20/   # 化学療法歴のあるHER2低発現の転移・再発乳癌に対して，トラスツズマブ　デルクス
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq21/   # 化学療法歴のあるホルモン受容体陽性HER2陰性転移・再発乳癌に対して，ダトポタマ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq22/   # HER2陽性転移・再発乳癌に対する一次治療として，トラスツズマブ　デルクステカン
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq23/   # HER2陽性転移・再発乳癌に対する二次治療として，トラスツズマブ　デルクステカン
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq24/   # 化学療法歴のあるトリプルネガティブ転移・再発乳癌に対して，サシツズマブ　ゴビテカ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq25/   # PD-L1陽性のトリプルネガティブ転移・再発乳癌に対する一次治療として，サシツズ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/cq26/   # PD-L1陽性のトリプルネガティブ転移・再発乳癌に対する一次治療として，パクリタ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq7/   # ホルモン受容体陽性HER2陽性転移・再発乳癌に対して，抗HER2療法と内分泌療法
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq8/   # HER2陽性転移・再発乳癌の一次治療としてトラスツズマブ　デルクステカンとペルツ
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq9/   # 局所・領域再発切除術後に薬物療法は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq10/   # 脳転移または髄膜播種を伴う転移・再発乳癌に対して，薬物療法は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq11/   # 早期乳癌または転移・再発乳癌に対して，運動療法は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq12/   # 早期乳癌または転移・再発乳癌に対して，補完・代替療法（運動療法以外）は勧められる
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/frq13/   # 転移・再発乳癌に対して，がんゲノムプロファイリング検査は勧められるか？
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/app/   # 男性乳癌，高齢者乳癌，妊娠期乳癌，悪性葉状腫瘍，原発不明癌，骨修飾薬（関連書籍，
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/app1/   # 化学療法レジメンの処方例
+      - https://jbcs.xsrv.jp/guideline/2026/y_index/app2/   # 薬剤一覧
+      - https://jbcs.xsrv.jp/guideline/2026/about/jobun/   # 序
+      - https://jbcs.xsrv.jp/guideline/2026/about/outline/   # 本ガイドラインの概要
+      - https://jbcs.xsrv.jp/guideline/2026/s_index/s1/   # 治療総説 用語の定義
+      - https://jbcs.xsrv.jp/guideline/2026/s_index/s2/   # 治療総説 DCIS
+      - https://jbcs.xsrv.jp/guideline/2026/s_index/s3/   # 治療総説 早期浸潤性乳癌
+      - https://jbcs.xsrv.jp/guideline/2026/s_index/s4/   # 治療総説 局所進行乳癌
+      - https://jbcs.xsrv.jp/guideline/2026/s_index/s5/   # 治療総説 転移・再発乳癌
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/   # 疫学・予防（総論）
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/frq5/   # 遺伝性腫瘍の多遺伝子パネル検査
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/cq1/   # BRCA RRM
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/cq2/   # BRCA RRSO
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/cq3/   # BRCA 部分切除
+      - https://jbcs.xsrv.jp/guideline/2026/e_index/frq3/   # BRCA 対側予防の内分泌療法
+      - https://jbcs.xsrv.jp/guideline/2026/k_index/   # 検診・画像診断（総論）
+      - https://jbcs.xsrv.jp/guideline/2026/k_index/bq1/   # 検診マンモグラフィ
+      - https://jbcs.xsrv.jp/guideline/2026/k_index/cq2/   # BRCA 造影MRIサーベイランス
+      - https://jbcs.xsrv.jp/guideline/2026/k_index/bq5/   # 術前の全身検索
+      - https://jbcs.xsrv.jp/guideline/2026/b_index/bq3/   # 術前薬物療法後の病理効果判定
+      - https://jbcs.xsrv.jp/guideline/2026/b_index/bq4/   # ホルモン受容体検査
+      - https://jbcs.xsrv.jp/guideline/2026/b_index/frq1/   # HER2低発現・超低発現の診断
+      - https://jbcs.xsrv.jp/guideline/2026/b_index/frq2/   # PD-L1検査
+    research_mode: fast
+    research:
+      - がん薬物療法に伴う血管外漏出に関する合同ガイドライン（日本がん看護学会・日本臨床腫瘍学会・日本臨床腫瘍薬学会）と、デクスラゾキサン（サビーン）の添付文書。一次資料
+      - 乳がんの周術期の主な薬（ペムブロリズマブ、アベマシクリブ、オラパリブ、トラスツズマブ エムタンシン、ペルツズマブ・トラスツズマブ）の PMDA 適正使用ガイド
+      - アントラサイクリン系（ドキソルビシン、エピルビシン）の累積投与量と心毒性についての添付文書・インタビューフォームの記載。PMDA の一次資料
   colorectal:
     name: しらべ：大腸がん
     description: 大腸がん（結腸癌・直腸癌）の薬物療法（術後補助療法、切除不能進行再発の治療ライン、RAS・BRAF・MSI・HER2 とコンパニオン診断、レジメンの量・スケジュール・中止基準）
