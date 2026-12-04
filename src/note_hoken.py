@@ -1,4 +1,5 @@
-"""note 水曜号「保険と公費のギモン」の下書きを作る（公開はユーザーが手で行う）。
+"""note 水曜号「保険と公費のギモン」の下書きを作り、auto_publish なら公開する（2026-12-04 本人が自動公開を決定。
+水曜号は無料、月曜号・金曜号はマスタープラン限定＋医科の保険・診療報酬マガジン、試し読みは「この記事について」だけ）。
 
 素材: 厚労省などの行政資料の一覧ページ（疑義解釈・通知・事務連絡）と新着 RSS（config の note_hoken.pages / feeds）。
       質問サイト（しろぼんねっと）のよくある質問は、利用規約を確認できたら note_hoken.questions で有効にする。
@@ -327,6 +328,14 @@ def fill(text: str, theme: str) -> str:
     return (text or "").replace("{theme}", theme)
 
 
+def afterword(issue: dict, cfg: dict | None) -> str:
+    """編集後記。自動で公開する号では、本人が書く場所の目印（「【任意：…】」）を出さない（欄ごと消える）。"""
+    text = issue.get("afterword") or ""
+    if ((cfg or {}).get("auto_publish") or {}).get("enabled") and text.startswith("【任意"):
+        return ""
+    return text
+
+
 def build(style: dict, plan: dict, body: dict, docs: list[dict], audio: str | None, cfg: dict | None = None) -> dict:
     issue, pod, opening = style.get("issue") or {}, style.get("podcast") or {}, style.get("opening_notice") or {}
     fixed = list((style.get("hashtags") or {}).get("fixed") or [])
@@ -348,7 +357,7 @@ def build(style: dict, plan: dict, body: dict, docs: list[dict], audio: str | No
             "audio": audio, "audio_heading": pod.get("heading") or "音声版", "audio_body": (pod.get("body") or "").strip(),
             "qa_heading": issue.get("qa_heading") or "よくある疑問", "qa": body["qa"],
             "links_heading": issue.get("links_heading") or "根拠資料（まとめ）", "links": links,
-            "afterword_heading": issue.get("afterword_heading") or "編集後記", "afterword": issue.get("afterword") or "",
+            "afterword_heading": issue.get("afterword_heading") or "編集後記", "afterword": afterword(issue, cfg),
             "footer": (style.get("fixed_footer") or "").strip(),
             "hashtags": list(dict.fromkeys(t.replace(" ", "") for t in fixed + body["hashtags"] if t))[:14]}
 
@@ -373,8 +382,8 @@ def to_markdown(doc: dict, memo: list[str]) -> str:
                 md.append(f"**{label}**　" + (f"[{q[k]}]({q['url']})" if k == "source" and q["url"] else q[k]) + "  ")
         md.append("")
     md += [f"## {doc['links_heading']}", ""] + [f"- {t}：{u}" for t, u in doc["links"]]
-    md += ["", f"## {doc['afterword_heading']}", "", doc["afterword"], "",
-           doc["footer"].replace("\n", "  \n"), "", " ".join(f"#{h}" for h in doc["hashtags"])]
+    md += ["", f"## {doc['afterword_heading']}", "", doc["afterword"]] if doc["afterword"] else []
+    md += ["", doc["footer"].replace("\n", "  \n"), "", " ".join(f"#{h}" for h in doc["hashtags"])]
     if memo:
         md += ["", "---", "", "## 確認メモ（公開前に削除）", ""] + [f"- {m}" for m in memo]
     return "\n".join(md).rstrip() + "\n"
@@ -397,7 +406,7 @@ def body_html(doc: dict) -> str:
         b += [f"<h3>{e(q['q'])}</h3>", "<p>" + "<br>".join(rows) + "</p>"]
     b += [f"<h2>{e(doc['links_heading'])}</h2>",
           "<ul>" + "".join(f'<li>{e(t)}：<a href="{e(u)}">{e(u)}</a></li>' for t, u in doc["links"]) + "</ul>",
-          f"<h2>{e(doc['afterword_heading'])}</h2>", f"<p>{e(doc['afterword'])}</p>",
+          f"<h2>{e(doc['afterword_heading'])}</h2><p>{e(doc['afterword'])}</p>" if doc["afterword"] else "",
           "<p>" + "<br>".join(e(x) for x in doc["footer"].splitlines()) + "</p>",
           "<p>" + " ".join(e(f"#{h}") for h in doc["hashtags"]) + "</p>"]
     return "\n".join(x for x in b if x)
@@ -592,6 +601,15 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
                                                 headless=post.get("headless", False))
             note_url = url
             note_line = f"note に下書き保存しました（非公開）: {url}" + "".join(f"\n-# 未完了: {t}" for t in todo)
+            pub = cfg.get("auto_publish") or {}
+            if pub.get("enabled") and todo:
+                note_line += "\n-# 仕上げが終わっていないので公開しませんでした（直して手で公開してください）"
+            elif pub.get("enabled"):
+                try:
+                    got, state = note_publish.publish_draft(url, **publish_args(pub, doc))
+                    note_line = f"note に公開しました（{state}）: {got}"
+                except Exception as ex:   # noqa: BLE001  公開できなくても下書きは残っている
+                    note_line += f"\n-# 公開できませんでした（手で公開してください）: {str(ex)[:300]}"
         except note_publish.NeedLogin as ex:
             note_line = f"note に下書き保存できませんでした: {ex}"
         except Exception as ex:   # noqa: BLE001
@@ -601,7 +619,8 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
                + "\n".join(f"- {x}" for x in doc["three_lines"])
                + f"\n{note_line}\n-# Q&A {len(doc['qa'])}問・確認メモ {len(memo)}件（確認メモは添付の md・html の末尾）"
                + (f"\n-# 音声: {audio.name}" if audio else "")
-               + (f"\n-# 公開するときのマガジン: {cfg['magazine']}" if cfg.get("magazine") else ""))
+               + (f"\n-# 公開するときのマガジン: {cfg['magazine']}"
+                  if cfg.get("magazine") and not (cfg.get("auto_publish") or {}).get("enabled") else ""))
     if dry_run:
         print("---- dry-run（Discord には送りません・使った資料も記録しません）----\n" + content)
     else:
@@ -619,6 +638,24 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
             except Exception as ex:   # noqa: BLE001  音声を貼れなくても号はできている
                 print("音声を Discord に貼れませんでした:", str(ex)[:200])
     return {"doc": doc, "memo": memo, "md": md_path, "html": html_path, "plan": plan}
+
+
+def greeting_of(body: str) -> str:
+    """保存した本文（body_html）から、あいさつ（「この記事について」の引用のあとの最初の段落）を取り出す。"""
+    rest = body.split("</blockquote>", 1)[-1]
+    m = re.search(r"<p>(.*?)</p>", rest, re.S)
+    return html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
+
+
+def publish_args(pub: dict, doc: dict) -> dict:
+    """config の auto_publish → note_publish.publish_draft の引数。free_area: opening なら「この記事について」だけ試し読み
+    （ラインはあいさつ「今回のテーマは…」の段落の前）。"""
+    args = {"magazine": pub.get("magazine") or "", "plan": pub.get("plan") or ""}
+    if args["plan"]:
+        if (pub.get("free_area") or "opening") != "opening":
+            raise ValueError(f"auto_publish.free_area は opening だけです（{pub.get('free_area')}）")
+        args["free_before"] = doc["greeting"][:20]
+    return args
 
 
 def audio_message(cfg: dict, title: str, note_url: str, minutes: float) -> str:
@@ -651,6 +688,19 @@ def main(argv: list[str]) -> None:
         d = ROOT / (cfg.get("out_dir") or ".local/note_drafts")
         title = json.loads((d / f"{stem}.json").read_text(encoding="utf-8"))["title"]
         post_audio(cfg, d / f"{stem}.mp3", title, argv[2] if len(argv) > 2 else "")
+        return
+    if argv[:1] == ["--publish"]:   # 下書きの号をあとから公開する: --publish <stem> <編集画面のURL> [--dry-run]
+        cfg = ai_digest.section_config(SECTION)
+        stem = argv[1]
+        m = re.match(r"hoken-(?:(\w+)-)?\d{8}$", stem)
+        cfg = edition_config(cfg, m.group(1)) if m and m.group(1) else cfg
+        d = ROOT / (cfg.get("out_dir") or ".local/note_drafts")
+        saved = json.loads((d / f"{stem}.json").read_text(encoding="utf-8"))
+        import note_publish
+        got, state = note_publish.publish_draft(argv[2], dry_run="--dry-run" in argv,
+                                                **publish_args(cfg.get("auto_publish") or {},
+                                                               {"greeting": greeting_of(saved["body_html"])}))
+        print(state, got)
         return
     cfg = ai_digest.section_config(SECTION)
     if not cfg:
