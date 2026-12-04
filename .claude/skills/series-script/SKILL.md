@@ -215,7 +215,7 @@ notebooklm list --json         # 認証の確認
   4. 決まったら `series_cover.png` に写す。**Strata に戻す**: `docker stop comfyui` →
      `D:\Strata\terminal\current\bin\strata.cmd launch --preset 'Qwen36 32K' --no-tui --yes`（別窓で）→ `D:\Strata\comfy-mode.flag` を消す →
      `http://127.0.0.1:8080/health` が返るまで確かめる（llm-mode.ps1 は Docker を丸ごと止めるので使わない）。
-- **マガジン**（週ごとに1つ、無料・**非公開**で作る。名前は本人に聞く。例「がん種: 【EGFR遺伝子変異陽性 非小細胞肺がん】」「薬: 【ベバシズマブ】」。
+- **マガジン**（週ごとに1つ、無料・**非公開**で作る。名前は本人に聞く。例「がん種: 【EGFR遺伝子変異陽性 非小細胞肺がん】」「薬: 【ベバシズマブ】」、同じ種類の薬を比べるシリーズは「並べて読む: 【タキサン】」（2026-12-04 本人。HER2 のような臓器横断は別の頭にする）。
   `series_publish.py` は週の題（state.json の title）を含む名前で探すので、題を名前に入れる）:
   `.venv\Scripts\python.exe -X utf8 .claude\skills\series-script\scripts\note_magazine.py --title "<名前>" --desc "<説明>" --cover <週>\cover\series_cover.png --out <週>\cover`
   → まず `--go` なしで `magazine-form.png` を見て（無料・非公開・画像・題・説明）、よければ `--go`。できたマガジンの URL を本人に知らせる。
