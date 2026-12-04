@@ -37,7 +37,7 @@ import qa_deep
 import strata_chat
 import series_review
 import yomi_errata
-from common import load_state, save_state
+from common import load_config, load_state, save_state
 
 STATE = "qa_bot"
 PERSONA_CMDS = {"!ペルソナ", "!persona", "！ペルソナ", "！persona"}   # トークチャンネルでのペルソナ切り替え
@@ -140,6 +140,8 @@ class QABot(discord.Client):
         self.last_chat = time.monotonic()        # 最後に話した時刻（GPU を借りたまましばらく無ければ Strata に戻す）
         self.comfy_at = time.time()              # お絵描きモードで ComfyUI が最後に動いていた時刻（idle_loop が1分ごとに見る）
         self.comfy_last = ""                     # そのとき最後に終わっていたジョブの id
+        env = ((load_config().get("series") or {}).get("review_channel_env")) or ""
+        self.review_channel_id = int(os.environ.get(env) or 0) if env else 0   # 連載のマガジンチェックのチャンネル
 
     async def setup_hook(self) -> None:
         self.loop.create_task(self.worker())
@@ -161,7 +163,8 @@ class QABot(discord.Client):
     async def on_message(self, msg: discord.Message) -> None:
         if msg.author.bot or msg.author.id not in self.owners or msg.channel.id == self.luna_channel_id:
             return
-        if msg.reference and (what := series_review.parse_review(msg.content)):   # 連載の「OK」「保留」（2026-12-03 本人）
+        in_review = bool(self.review_channel_id) and msg.channel.id == self.review_channel_id
+        if (msg.reference or in_review) and (what := series_review.parse_review(msg.content)):   # 連載の「OK」「保留」（2026-12-03 本人）
             if await self.series_review(msg, what):
                 return
         if msg.reference and (yomi := yomi_errata.parse(msg.content)):   # 読み間違いの返信（どのチャンネルでも）
@@ -305,14 +308,31 @@ class QABot(discord.Client):
 
     async def series_review(self, msg: discord.Message, what: str) -> bool:
         """連載の事実チェック・音声の投稿への返信「OK」「保留」→ 公開してよい回の記録（src/series_review.py）。
-        返信先が連載の投稿でなければ何もせず False（ほかの「OK」の返事の邪魔をしない）。"""
+        返信先が連載の投稿でなければ何もせず False（ほかの「OK」の返事の邪魔をしない）。
+        マガジンチェックのチャンネルでは、返信でなくても・返信先がお知らせでも、そのチャンネルにいちばん新しく出た回の投稿を
+        使う（2026-12-04 本人: 返信でない「OK」や、作り直しのお知らせへの返信で記録されなかった）。見つからなければ案内を返す。"""
+        def text_of(m: discord.Message) -> str:
+            return "\n".join([m.content] + [f"{e.title or ''} {e.description or ''}" for e in m.embeds])
+        in_review = bool(self.review_channel_id) and msg.channel.id == self.review_channel_id
         try:
-            ref = msg.reference.resolved
-            if not isinstance(ref, discord.Message):
-                ref = await msg.channel.fetch_message(msg.reference.message_id)
-            text = "\n".join([ref.content] + [f"{e.title or ''} {e.description or ''}" for e in ref.embeds])
+            text = ""
+            if msg.reference:
+                ref = msg.reference.resolved
+                if not isinstance(ref, discord.Message):
+                    ref = await msg.channel.fetch_message(msg.reference.message_id)
+                text = text_of(ref)
             if not yomi_errata.SERIES_POST.search(text):
-                return False
+                if not in_review:
+                    return False
+                text = ""
+                async for m in msg.channel.history(limit=50, before=msg):
+                    if m.author.bot and yomi_errata.SERIES_POST.search(text_of(m)):
+                        text = text_of(m)
+                        break
+                if not text:
+                    await msg.reply("どの回か分かりませんでした。📋（事実チェック）か 🎧（音声）の投稿に返信して「OK」と送ってください",
+                                    mention_author=False)
+                    return True
             report = await asyncio.to_thread(series_review.apply, text, what)
         except Exception as ex:   # noqa: BLE001
             log.exception("series review")
