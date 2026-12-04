@@ -1,6 +1,8 @@
 # Weekly series (Windows Task Scheduler: task "info-digest series", daily 14:00; it was 02:00 until 2026-11-22).
 # Runs the Claude Code skill "/series-script auto" without a person at the keyboard:
-#   Mon-Sat: the next episode of the current week. Sun: prep of the next week. Nothing to do: it says so.
+#   Every day: the next episode of the current week; when that series is finished, prep of the next series in the
+#   stock (config series.weeks, top first). Stock empty: it says so. (No Sunday-only prep since 2026-12-04.)
+#   To start a prep right away: -Prompt "/series-script prep <title>".
 # The skill writes .local\series\last_run.json; src\series_audio.py makes the NotebookLM audio of a new episode;
 # src\series_notify.py posts the result to Discord.
 # Output stays in .local\series\ (not committed). Nothing is published.
