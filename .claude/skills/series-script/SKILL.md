@@ -59,7 +59,8 @@ NotebookLM に資料から直接音声を作らせると、話の組み立てや
 - **NotebookLM のチャット**: 14:00 には朝 4:00・6:00 に使った分が戻っていて、ここで使った分も 19:00 には戻る（夜のしらべの Bot に響かない）。
   それでも回数は Bot・学習・ニュースと共通なので、聞くのは**1話で8問まで**、
   `source fulltext` で読めるものはそちらで読む。断られたら（rate limited）その日はそれ以上聞かず、fulltext で書けるところまで書き、書けなければ error で止める。
-- **最後に必ず** `.local\series\last_run.json` を書く（`src/series_notify.py` が Discord に知らせる）:
+- **最後に必ず** `.local\series\last_run.json` を書く（`src/series_notify.py` が Discord に知らせる）。auto でなくても、`scripts/run_series.ps1` から
+  動いたとき（`-Prompt "/series-script prep <題>"` など）は同じように書く（書かないと「途中で止まりました」と誤って知らせる。2026-12-04）:
   `{"date": "YYYY-MM-DD", "status": "ok|skip|error", "action": "ep|prep|none", "week": "<週ID>", "episode": n, "title": "<回の題>",
   "chars": <読み上げの字数>, "minutes": <分>, "notes": ["気になる点", ...], "message": "<一言。error なら理由>"}`
   途中で失敗しても、書ける範囲で status "error" と理由を書いてから終える。
