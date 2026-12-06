@@ -734,7 +734,10 @@ series:
     #   ビシカント（起壊死性抗がん薬）の漏出対策は外して別のシリーズにする（2026-12-04 本人。下の「あとでやる」）。
     #   再発・転移・切除不能は扱わない（このあと別のシリーズでつなげる）。brief に本人の言葉と要確認の点
     #   マガジンは「乳がん: 【周術期乳がん】」（2026-12-04 作成、題を含むので magazine の指定は要らない）。扉絵は .local/series/_covers/breast-periop/series_cover.png（ローアングルの自由の女神）
-    - {type: structure, title: 周術期乳がん, notebook: breast, episodes: 8, brief: breast-periop.md}
+    #   2026-12-06 本人: 柱が増えた（筋＝ゴールは治癒・pCR・dose-dense の理論、オンコタイプDX の25点、HBOC、術後 S-1 の用法、
+    #   CDK4/6 阻害薬、フェスゴ、HER の由来）ので「全体を長くして対応」→ 全12回の見込み。prep の構成表で回数を決め直す（伸びるのはお約束）。
+    #   第1回の冒頭は罹患数1位＋読者へのお断り（患者さんが読みに来ているため）、中身は歴史とレジメンの推移を主に。詳しくは brief
+    - {type: structure, title: 周術期乳がん, notebook: breast, episodes: 12, brief: breast-periop.md}
   # あとでやる（2026-11-25 本人: EGFR を続けず、別の題材を挟んでから。必ずどこかでやる）。
   # 作る順に入れるときは weeks（ストック）の下に移す（weeks に置くと、前のシリーズが終わり次第、自動で準備が始まる）。
   #   - {type: class, title: 血管新生阻害薬, drugs: [サイラムザ, ザルトラップ]}
