@@ -1512,6 +1512,9 @@ assert spd.plan(_wd, _w, _anc, dt.date(2026, 12, 1))[:2] == ("hold", 2)         
 series_review.set_approved(_wd, 2, True)
 series_review.set_approved(_wd, 2, False)
 assert "2" not in series_review.approved(_wd)                                     # 「保留」で外れる
+_st = series_review.status_text(_wd)                                              # OK のたびに出す全回の状態（2026-12-06 本人）
+assert "OK: 1/2" in _st and "OK 済み: 第1回" in _st and "OK まだ: 第2回" in _st, _st
+assert series_review.ranges([1, 2, 3, 5, 7, 8]) == "1〜3・5・7〜8"
 (_wd / "note" / "published_eps.json").write_text(
     json.dumps({"1": {"date": "2026-11-30"}, "2": {"date": "2026-12-01"}}), encoding="utf-8")
 assert spd.schedule(_weeks, _pub)[0] == "20261206-b"
