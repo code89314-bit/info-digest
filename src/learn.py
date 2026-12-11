@@ -10,6 +10,7 @@ Strata（ローカルLLM）: config.yaml の learn.categories（カテゴリと�
   「テーマが資料と合っているか」を確かめさせ、合わなければ捨てて別のテーマにする。前の日と同じ種は避ける。
   一度扱った種は learn.seed_cooldown_days 日あける（1つの種から3つ作ったテーマが1日おきに出て、
   パドセブ・トロデルビが10日ほどで3回ずつになった 2026-12）。
+  テーマの切り口は、カテゴリの angles を順に回して1つずつ指定する（指定しないと、ほとんど「休薬・減量・再開の基準」になった）。
   週1回（learn.review.weekday）は、1〜2週間前のテーマを別の切り口で思い出す「復習」の回にする。
 
 使い方: python src/learn.py            今日の1本
@@ -32,9 +33,8 @@ SECTION = "learn"
 TOPIC_PROMPT = """あなたは{audience}向けの教育担当です。カテゴリ「{category}」の題材「{seed}」から、
 1回15分ほどの音声で掘り下げる学習テーマを{n}個考えてください。
 
-- 漠然とした全体解説ではなく、現場で判断に迷う具体的な論点に絞る（例: 副作用の早期発見と休薬・再開の基準、
-  レジメン選択の根拠となった試験、ガイドラインで推奨が変わった理由、治療の変遷とその根拠）
-- {category_hint}
+- 漠然とした全体解説ではなく、現場で判断に迷う具体的な論点に絞る
+{angle_line}- {category_hint}
 - 確信の持てない薬剤名・試験名・数値は書かない（後で一次資料を調べるので、論点が正しければよい）
 - 題材「{seed}」の名前を言い換えない。ほかの薬・ほかのがん種の特徴（副作用・適応・学会）を混ぜない。
   {seed} に特有の副作用などに確信が持てなければ、一般的な論点（投与前の確認、減量・休薬の考え方など）にする
@@ -108,6 +108,32 @@ def cooling_seeds(cfg: dict, state: dict, today: dt.date) -> set[str]:
     return {s for s, d in seed_last_used(state).items() if (today - d).days < days}
 
 
+def pick_angle(cat: dict, state: dict, rng: random.Random) -> str:
+    """カテゴリの切り口（angles）から、まだ使っていないものを1つ。一巡したらまた最初から。無ければ空。"""
+    angles = list(cat.get("angles") or [])
+    if not angles:
+        return ""
+    used = state.setdefault("angles_used", {}).setdefault(cat["name"], [])
+    fresh = [a for a in angles if a not in used]
+    if not fresh:
+        used.clear()
+        fresh = angles
+    angle = rng.choice(fresh)
+    used.append(angle)
+    return angle
+
+
+def angle_line(angle: str) -> str:
+    """テーマを作る指示に入れる切り口の行。休薬・減量・再開の切り口でなければ、その話に戻らないよう念を押す
+    （切り口を指定しても、ローカルのモデルは「中断・減量の判断基準」に引き戻しがちだった 2026-12-12）。"""
+    if not angle:
+        return ""
+    line = f"- 切り口: 「{angle}」。テーマの主題はこの切り口そのものにする\n"
+    if "休薬" not in angle and "減量" not in angle:
+        line += "- 休薬・減量・再開・中断の基準を主題にしない（見出しにも入れない）\n"
+    return line
+
+
 def refill(cfg: dict, state: dict, rng: random.Random, today: dt.date | None = None) -> int:
     """選べる（間をあけ終えた）種の未消化テーマが min_pending 種より少なければ、Strata にテーマを作らせて補充する。
     足した数を返す。"""
@@ -132,8 +158,10 @@ def refill(cfg: dict, state: dict, rng: random.Random, today: dt.date | None = N
         seed = rng.choice(fresh)
         used.setdefault(cat["name"], []).append(seed)
         existing = [t["title"] for t in state["catalog"] if t["category"] == cat["name"] and t.get("seed") == seed]
+        angle = pick_angle(cat, state, rng)
         prompt = TOPIC_PROMPT.format(audience=cfg.get("audience") or "病院薬剤師", category=cat["name"], seed=seed,
                                      n=int(cfg.get("topics_per_seed", 3)), category_hint=cat.get("hint") or "",
+                                     angle_line=angle_line(angle),
                                      existing="、".join(existing) or "なし")
         try:
             text = chat(prompt, llm)
@@ -154,7 +182,7 @@ def refill(cfg: dict, state: dict, rng: random.Random, today: dt.date | None = N
             state["catalog"].append(named({"id": tid, "category": cat["name"], "seed": seed,
                                            "title": ja_fix(str(t["title"])),
                                            "core": ja_fix(str(t.get("core") or "")), "research": ja_fix(str(t["research"])),
-                                           "added": today.isoformat()}))
+                                           **({"angle": angle} if angle else {}), "added": today.isoformat()}))
             added += 1
             ready.add(seed)
         print(f"テーマ補充: {cat['name']}／{seed} → {len(topics)} 件")

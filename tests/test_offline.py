@@ -727,6 +727,19 @@ CD2 = {"catalog": [{"id": "P1", "category": "c", "seed": "P", "title": "P1"}, {"
        "done": ["P1"], "history": [{"id": "P1", "date": "2026-12-04"}]}
 assert learn.refill(CDR, CD2, random.Random(0), D12) == 4 and len(TOPIC_PROMPTS) == 2   # P は使わず Q と S
 assert not any("「P」" in p for p in TOPIC_PROMPTS) and {t["seed"] for t in CD2["catalog"][2:]} == {"Q", "S"}
+# 切り口（angles）は順に回して1つずつ指定する。一巡したらまた最初から。無ければ指定しない
+AG = {"name": "c", "angles": ["仕組み", "試験", "相互作用"]}
+AGS = {}
+first = [learn.pick_angle(AG, AGS, random.Random(n)) for n in range(3)]
+assert sorted(first) == sorted(AG["angles"]) and learn.pick_angle(AG, AGS, random.Random(0)) in AG["angles"]
+assert AGS["angles_used"]["c"] and len(AGS["angles_used"]["c"]) == 1 and learn.pick_angle({"name": "x"}, AGS, random.Random(0)) == ""
+TOPIC_PROMPTS.clear()
+CDR["categories"][0]["angles"] = ["承認の根拠になった試験"]
+CD3 = {"catalog": [], "done": []}
+learn.refill({**CDR, "min_pending": 1}, CD3, random.Random(0), D12)
+assert "休薬・減量・再開・中断の基準を主題にしない" in learn.angle_line("試験") and "主題にしない" not in learn.angle_line("休薬・減量・再開の基準")
+assert "切り口: 「承認の根拠になった試験」" in TOPIC_PROMPTS[0] and "主題にしない" in TOPIC_PROMPTS[0] and CD3["catalog"][0]["angle"] == "承認の根拠になった試験"
+assert "切り口" not in learn.TOPIC_PROMPT.format(audience="a", category="c", seed="s", n=1, category_hint="h", angle_line="", existing="")
 
 
 # 資料とテーマが合うかを NotebookLM に確かめる。合わなければ Mismatch、答えが読めなければそのまま
