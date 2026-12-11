@@ -57,3 +57,7 @@ Add 'info-digest series publish' (New-PsAction 'D:\info-digest\scripts\run_serie
 Add 'info-digest note'       (New-PsAction $digest '-Module note_weekly -Section note_weekly') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At '07:00') $h3
 # Mon (medical) / Wed / Fri (hospital drugs): note_hoken.py picks the edition by weekday (config note_hoken.editions, 2026-12-02)
 Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section note_hoken') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Wednesday,Friday -At '08:00') $h3
+
+# ---- backup for when the PC breaks (2026-12-12): password-protected .7z to the external SSD (F) and Google Drive (H) ----
+# Wednesday 10:00: the user is at work, no GPU, no Strata. Settings: config.yaml backup; password: .env BACKUP_PASSWORD
+Add 'info-digest backup' (New-PsAction 'D:\info-digest\scripts\run_backup.ps1' '') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At '10:00') (New-TimeSpan -Hours 2)
