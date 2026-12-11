@@ -8,6 +8,8 @@ Strata（ローカルLLM）: config.yaml の learn.categories（カテゴリと�
   薬・ガイドラインの名前（種）は config のまま、見出しと調査の指示に必ず入れる（ローカルのモデルが
   ベージニオをブレンレップと取り違え、眼毒性の回が3回続いた 2026-11）。資料を集めたあと NotebookLM に
   「テーマが資料と合っているか」を確かめさせ、合わなければ捨てて別のテーマにする。前の日と同じ種は避ける。
+  一度扱った種は learn.seed_cooldown_days 日あける（1つの種から3つ作ったテーマが1日おきに出て、
+  パドセブ・トロデルビが10日ほどで3回ずつになった 2026-12）。
   週1回（learn.review.weekday）は、1〜2週間前のテーマを別の切り口で思い出す「復習」の回にする。
 
 使い方: python src/learn.py            今日の1本
@@ -88,20 +90,44 @@ def pick_weighted(cats: list[dict], rng: random.Random) -> dict:
     return rng.choices(cats, weights=[float(c.get("weight", 1)) for c in cats])[0]
 
 
-def refill(cfg: dict, state: dict, rng: random.Random) -> int:
-    """未消化テーマが min_pending 未満なら、Strata にテーマを作らせて補充する。足した数を返す。"""
+def seed_last_used(state: dict) -> dict[str, dt.date]:
+    """種ごとに、最後に扱った日（history の記録から）。"""
+    seed_of = {t["id"]: t.get("seed") for t in state.get("catalog") or []}
+    last: dict[str, dt.date] = {}
+    for h in state.get("history") or []:
+        s = seed_of.get(h.get("id"))
+        if s:
+            d = dt.date.fromisoformat(h["date"])
+            last[s] = max(last.get(s, d), d)
+    return last
+
+
+def cooling_seeds(cfg: dict, state: dict, today: dt.date) -> set[str]:
+    """seed_cooldown_days 日以内に扱った種（まだ間をあけたいもの）。"""
+    days = int(cfg.get("seed_cooldown_days") or 0)
+    return {s for s, d in seed_last_used(state).items() if (today - d).days < days}
+
+
+def refill(cfg: dict, state: dict, rng: random.Random, today: dt.date | None = None) -> int:
+    """選べる（間をあけ終えた）種の未消化テーマが min_pending 種より少なければ、Strata にテーマを作らせて補充する。
+    足した数を返す。"""
+    today = today or dt.date.today()
     cats = [c for c in (cfg.get("categories") or []) if c.get("seeds")]
+    cooling = cooling_seeds(cfg, state, today)
     pending = [t for t in state["catalog"] if t["id"] not in state["done"]]
+    ready = {t.get("seed") for t in pending if t.get("seed") not in cooling}   # いま選べる種
     added, tries = 0, 0
     llm = {**llm_settings(cfg), "json_mode": True}
     chat = CHAT.get(llm["provider"])
     if not chat or not cats:
         return 0
     used = state.setdefault("seeds_used", {})
-    while len(pending) + added < int(cfg.get("min_pending", 10)) and tries < int(cfg.get("max_refill_calls", 4)):
+    while len(ready) < int(cfg.get("min_pending", 10)) and tries < int(cfg.get("max_refill_calls", 4)):
         tries += 1
         cat = pick_weighted(cats, rng)
-        seeds = list(cat["seeds"])
+        seeds = [s for s in cat["seeds"] if s not in cooling and s not in ready]
+        if not seeds:   # このカテゴリには、いま足せる種が無い（全部が間をあけている途中か、もうテーマがある）
+            continue
         fresh = [s for s in seeds if s not in used.get(cat["name"], [])] or seeds   # 一巡したらまた最初から
         seed = rng.choice(fresh)
         used.setdefault(cat["name"], []).append(seed)
@@ -128,19 +154,29 @@ def refill(cfg: dict, state: dict, rng: random.Random) -> int:
             state["catalog"].append(named({"id": tid, "category": cat["name"], "seed": seed,
                                            "title": ja_fix(str(t["title"])),
                                            "core": ja_fix(str(t.get("core") or "")), "research": ja_fix(str(t["research"])),
-                                           "added": dt.date.today().isoformat()}))
+                                           "added": today.isoformat()}))
             added += 1
+            ready.add(seed)
         print(f"テーマ補充: {cat['name']}／{seed} → {len(topics)} 件")
     return added
 
 
-def choose(cfg: dict, state: dict, rng: random.Random) -> dict | None:
+def choose(cfg: dict, state: dict, rng: random.Random, today: dt.date | None = None) -> dict | None:
     """未消化テーマから、カテゴリの重みをつけてランダムに1つ。"""
+    today = today or dt.date.today()
     pending = [t for t in state["catalog"] if t["id"] not in state["done"]]
     if not pending:
         return None
-    # 前の回と同じ種（薬・ガイドライン）は、ほかに選べるものがあれば避ける（同じ種から3件ずつ作るので続きやすい）
+    # 前の回と同じ種（薬・ガイドライン）は、ほかに選べるものがあれば避ける
     pending = [t for t in pending if t.get("seed") != state.get("last_seed")] or pending
+    # seed_cooldown_days 日以内に扱った種も避ける。全部が間をあけている途中なら、いちばん前に扱った種から
+    cooling = cooling_seeds(cfg, state, today)
+    ready = [t for t in pending if t.get("seed") not in cooling]
+    if not ready:
+        last = seed_last_used(state)
+        oldest = min(last.get(t.get("seed"), dt.date.min) for t in pending)
+        ready = [t for t in pending if last.get(t.get("seed"), dt.date.min) == oldest]
+    pending = ready
     weight = {c["name"]: float(c.get("weight", 1)) for c in (cfg.get("categories") or [])}
     weights = [weight.get(t["category"], 1) for t in pending]
     if not any(weights):
@@ -245,13 +281,13 @@ def main(argv: list[str]) -> None:
         for t in state["catalog"]:
             print("済" if t["id"] in state["done"] else "未", t["category"], "|", t["title"])
         return
-    refill(cfg, state, rng)
+    today = dt.date.today()
+    refill(cfg, state, rng, today)
     save_state(SECTION, state)
     if "--refill" in argv:
         return
     webhook = cfg.get("webhook_env") or "DISCORD_WEBHOOK_ONCO"
     title = cfg.get("title") or "がん薬物療法 学習"
-    today = dt.date.today()
     dry = os.environ.get("DRY_RUN") == "1"
     review_day = is_review_day(cfg, today)
     # 資料が無い・資料と合わない（取り違え）テーマは捨てて、別のテーマでやり直す（max_tries 回まで）
@@ -259,7 +295,7 @@ def main(argv: list[str]) -> None:
     for attempt in range(tries):
         topic = choose_review(cfg, state, rng, today) if review_day else None
         review_day = review_day and topic is not None   # 復習できるものが無ければ、ふつうの回に
-        topic = topic or choose(cfg, state, rng)
+        topic = topic or choose(cfg, state, rng, today)
         if not topic:
             print("未消化のテーマがありません")
             return

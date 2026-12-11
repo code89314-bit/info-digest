@@ -660,8 +660,8 @@ import random  # noqa: E402
 
 import learn  # noqa: E402
 
-LCFG2 = {"audience": "薬剤師", "min_pending": 3, "topics_per_seed": 2, "max_refill_calls": 3,
-         "categories": [{"name": "適正使用ガイド", "weight": 1, "seeds": ["薬A"]},
+LCFG2 = {"audience": "薬剤師", "min_pending": 2, "topics_per_seed": 2, "max_refill_calls": 3,
+         "categories": [{"name": "適正使用ガイド", "weight": 1, "seeds": ["薬A", "薬B"]},
                         {"name": "治療の変遷", "weight": 0, "seeds": ["がんB"]},
                         {"name": "種なし", "weight": 5, "seeds": []}],
          "llm": {"provider": "openai_compat", "model": "m", "base_url": "http://llm.local/v1"}}
@@ -680,9 +680,13 @@ def topic_post(url, headers=None, json=None, timeout=None):
 ai_digest.requests.post = topic_post
 st = {"catalog": [], "done": []}
 added = learn.refill(LCFG2, st, random.Random(1))
-assert added == 4 and len(TOPIC_PROMPTS) == 2, (added, TOPIC_PROMPTS)       # 2件ずつ×2回で min_pending を超える
-assert all("薬A" in p and "既にあるテーマ" in p for p in TOPIC_PROMPTS)       # 重み0・種なしのカテゴリは使わない
-assert "テーマ1-1" in TOPIC_PROMPTS[1]                                        # 2回目は既存テーマを避けるよう伝える
+assert added == 4 and len(TOPIC_PROMPTS) == 2, (added, TOPIC_PROMPTS)       # 2件ずつ×2種で min_pending（2種）に届く
+assert all("既にあるテーマ" in p for p in TOPIC_PROMPTS)                     # 重み0・種なしのカテゴリは使わない
+assert {"薬A" in p for p in TOPIC_PROMPTS} == {True, False}                   # 2回目は別の種から（同じ薬から続けて作らない）
+assert learn.refill(LCFG2, st, random.Random(1)) == 0 and len(TOPIC_PROMPTS) == 2   # 足りていれば作らない
+LCFG2["min_pending"] = 5
+assert learn.refill(LCFG2, st, random.Random(1)) == 0 and len(TOPIC_PROMPTS) == 2   # 足せる種が無ければ打ち切る
+LCFG2["min_pending"] = 2
 st["done"] = [t["id"] for t in st["catalog"][:3]]
 assert learn.choose(LCFG2, st, random.Random(2))["title"] == st["catalog"][3]["title"]
 st["done"].append(st["catalog"][3]["id"])
@@ -693,7 +697,7 @@ learn.episode({"podcast": {"enabled": True}}, st["catalog"][0], "DISCORD_WEBHOOK
 assert LPOST == []
 
 # 種（薬の名前）は config のまま見出しに入れる。言い換え・取り違えをしないよう伝える
-assert all(t["title"].startswith("薬A｜") for t in st["catalog"]) and "言い換えない" in TOPIC_PROMPTS[0]
+assert all(t["title"].startswith(t["seed"] + "｜") for t in st["catalog"]) and "言い換えない" in TOPIC_PROMPTS[0]
 assert learn.named({"title": "レジメン選択", "seed": "肺癌診療ガイドライン（日本肺癌学会）"})["title"] == "肺癌診療ガイドライン｜レジメン選択"
 assert learn.named({"title": "ベージニオの下痢", "seed": "ベージニオ"})["title"] == "ベージニオの下痢"
 # 前の回と同じ種は避ける（ほかに無ければ同じでも選ぶ）
@@ -702,6 +706,27 @@ SEEDS = {"catalog": [{"id": "a", "category": "c", "seed": "X", "title": "t1"},
 assert all(learn.choose({}, SEEDS, random.Random(n))["seed"] == "Y" for n in range(5))
 SEEDS["done"] = ["b"]
 assert learn.choose({}, SEEDS, random.Random(0))["seed"] == "X"
+# 同じ種は seed_cooldown_days 日あける（パドセブが12/4・12/7・12/12 と続いた 2026-12）。全部が途中なら、いちばん前に扱った種から
+CD = {"catalog": [{"id": f"{s}{n}", "category": "c", "seed": s, "title": f"{s}{n}"} for s in "PQR" for n in (1, 2)],
+      "done": ["P1", "Q1"], "history": [{"id": "P1", "date": "2026-12-04"}, {"id": "Q1", "date": "2026-11-01"}], "last_seed": "P"}
+CDC = {"seed_cooldown_days": 30}
+D12 = dt.date(2026, 12, 12)
+assert learn.cooling_seeds(CDC, CD, D12) == {"P"} and learn.cooling_seeds({}, CD, D12) == set()
+assert {learn.choose(CDC, CD, random.Random(n), D12)["seed"] for n in range(20)} == {"Q", "R"}
+CD["done"] += ["R1", "R2"]
+CD["history"].append({"id": "R1", "date": "2026-12-10"})
+CD["last_seed"] = "R"
+assert {learn.choose(CDC, CD, random.Random(n), D12)["seed"] for n in range(10)} == {"Q"}   # Q は30日を過ぎた
+CD["history"][1]["date"] = "2026-11-20"
+assert {learn.choose(CDC, CD, random.Random(n), D12)["seed"] for n in range(10)} == {"Q"}   # 全部途中: いちばん前の Q
+# 補充も、間をあけている種には作らない
+CDR = {**CDC, "min_pending": 2, "topics_per_seed": 1, "max_refill_calls": 4, "llm": LCFG2["llm"],
+       "categories": [{"name": "c", "weight": 1, "seeds": ["P", "Q", "S"]}]}
+TOPIC_PROMPTS.clear()
+CD2 = {"catalog": [{"id": "P1", "category": "c", "seed": "P", "title": "P1"}, {"id": "P2", "category": "c", "seed": "P", "title": "P2"}],
+       "done": ["P1"], "history": [{"id": "P1", "date": "2026-12-04"}]}
+assert learn.refill(CDR, CD2, random.Random(0), D12) == 4 and len(TOPIC_PROMPTS) == 2   # P は使わず Q と S
+assert not any("「P」" in p for p in TOPIC_PROMPTS) and {t["seed"] for t in CD2["catalog"][2:]} == {"Q", "S"}
 
 
 # 資料とテーマが合うかを NotebookLM に確かめる。合わなければ Mismatch、答えが読めなければそのまま
