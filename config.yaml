@@ -1114,3 +1114,38 @@ strata_chat:
     unet: moss_image_sft_int8_convrot.safetensors
     clip: qwen3.5_9b_w4a8_gptq.safetensors
     vae: flux2-vae_small.safetensors
+
+# ==== バックアップ（PC が壊れたとき用。週1回、タスク「info-digest backup」→ scripts/run_backup.ps1 → src/backup.py）====
+# 2026-12-12 に追加。Git に入っていないものを、合言葉付きの .7z（7-Zip、AES-256、ファイル名も隠す）にして、
+# 外付け SSD（F。すぐ戻せる）と Google Drive（H。火事・盗難でも家の外に残る）の両方に置く。
+# 合言葉は .env の BACKUP_PASSWORD（8文字以上。英字の大文字・小文字・数字・記号をまぜる。本人が決めて、紙かパスワード管理アプリにも控える。忘れると戻せない）。
+# 確かめるだけ: .venv\Scripts\python.exe src\backup.py --list（入れるものと大きさを表示。作らない）
+backup:
+  enabled: true
+  # 置き場所と、新しいものから何個残すか（1回 約4GB）。ここに info-digest-YYYYMMDD.7z ができる
+  # つながっていない場所は飛ばす（1か所でも置ければ成功）。Drive の容量は Gmail・フォトと共有（2026-12-12 は空き 50GB）
+  targets:
+    - {dest: 'F:\info-digest-backup', keep: 8}             # 外付け SSD（BUFFALO 894GB）。8個で約33GB・約2か月分
+    - {dest: 'H:\マイドライブ\info-digest-backup', keep: 2}  # Google Drive（Plus プランのアカウント）
+  # 入れるもの（フォルダは中身ごと）。%APPDATA% などの環境変数・~ が使える
+  include:
+    - 'D:\info-digest\.env'                          # Webhook・トークン・キー
+    - 'D:\info-digest\.local'                        # 連載・記録・ガイドラインの PDF・ノートの ID など
+    - '%APPDATA%\Strata'                             # Strata のプリセット（API キーを含む）
+    - '%LOCALAPPDATA%\Strata\install'                # Strata のモデルの設定（cors_origins など）
+    - 'D:\Strata\scripts'                            # ComfyUI・ルナへの切り替え（Git に入っていない）
+    - 'D:\searxng\local'                             # SearXNG の設定（secret_key を含む）
+    - 'E:\onco_tekisei'                              # NotebookLM のログインの更新・音声の回数の台帳
+    - '~\.claude\projects\D--info-digest\memory'     # Claude のメモ
+    - '~\.claude\skills'                             # Claude のスキル（このリポジトリの外のもの）
+  # 入れないもの（フォルダは中身ごと）
+  exclude:
+    - 'D:\info-digest\.local\series\_backup'         # 連載の作業前の控え（3GB。週のフォルダは別に入る）
+    - 'D:\info-digest\.local\logs'                   # ログ（Webhook の URL が出ていることがある・要らない）
+    - '%LOCALAPPDATA%\Strata\install\third_party'    # Strata のプログラム本体（入れ直せば戻る）
+  exclude_names: [__pycache__]
+  # %USERPROFILE%\.notebooklm（Google のログイン。パスワード相当）は入れない: PC を直したらログインし直す
+  sevenzip: 'C:\Program Files\7-Zip\7z.exe'
+  # 結果を知らせる Discord（失敗はいつも。notify_success: true なら成功も短く）
+  webhook_env: DISCORD_WEBHOOK_AI
+  notify_success: true

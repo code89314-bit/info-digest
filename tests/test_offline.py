@@ -1617,3 +1617,33 @@ chunks = common._split_text("あ" * 50 + "\n" + "い" * 4500, 1900)
 assert all(len(c) <= 1900 for c in chunks) and "".join(chunks) == "あ" * 50 + "\n" + "い" * 4500
 print("✅ split")
 shutil.rmtree(TMP)
+
+# ---------- backup：入れるもの・外すもの、古いものは keep 個だけ残す（7-Zip は使わない） ----------
+import backup  # noqa: E402
+
+with tempfile.TemporaryDirectory() as td:
+    B = Path(td)
+    (B / "src" / "sub").mkdir(parents=True)
+    (B / "src" / "logs").mkdir()
+    (B / "src" / "__pycache__").mkdir()
+    for f in ("src/.env", "src/sub/a.txt", "src/logs/b.log", "src/__pycache__/c.pyc"):
+        (B / f).write_text("x", encoding="utf-8")
+    BCFG = {"include": [str(B / "src"), str(B / "nothing")], "exclude": [str(B / "src" / "logs")], "exclude_names": ["__pycache__"]}
+    files, missing, total = backup.collect(BCFG)
+    assert sorted(p.name for p in files) == [".env", "a.txt"] and missing == [str(B / "nothing")] and total == 2
+    (B / "out").mkdir()
+    for n in ("info-digest-20261101.7z", "info-digest-20261108.7z", "info-digest-20261115.7z", "other.7z"):
+        (B / "out" / n).write_text("", encoding="utf-8")
+    assert backup.prune(B / "out", 2) == ["info-digest-20261101.7z"]
+    assert sorted(p.name for p in (B / "out").iterdir()) == ["info-digest-20261108.7z", "info-digest-20261115.7z", "other.7z"]
+    os.environ.pop("BACKUP_PASSWORD", None)
+    try:
+        backup.run({"targets": [{"dest": str(B / "out")}], "include": []}, dt.date(2026, 12, 12))
+        raise AssertionError("合言葉なしで作れてしまう")
+    except RuntimeError as ex:
+        assert "BACKUP_PASSWORD" in str(ex)
+    # つながっていないドライブの置き場所は外す。写すときは .part を経て同じ名前に
+    assert backup.targets({"targets": [{"dest": str(B / "t1"), "keep": 8}, {"dest": "Q:\\nothing"}]}) == [(B / "t1", 8)]
+    assert backup.copy_to(B / "out" / "info-digest-20261115.7z", B / "t2").name == "info-digest-20261115.7z"
+    assert [p.name for p in (B / "t2").iterdir()] == ["info-digest-20261115.7z"]
+print("✅ backup")

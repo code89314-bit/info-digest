@@ -60,7 +60,17 @@ PCが壊れたときは、この順番で進めます。目安は半日（大き
 
 ### 3-0. 先にバックアップしておくもの（GitHub には入っていない）
 
-Public リポジトリなので、秘密情報と個人のデータは GitHub に**入れていません**。次の2つを、USBメモリや Google ドライブなど別の場所に定期的にコピーしておいてください。
+Public リポジトリなので、秘密情報と個人のデータは GitHub に**入れていません**。
+2026-12-12 から、週1回の自動のバックアップ（タスク「info-digest backup」→ `src\backup.py`）が、下の表のもの（と Strata の設定・`E:\onco_tekisei`・Claude のメモなど。`config.yaml` の `backup.include`）を、
+合言葉付きの `.7z` にして、外付け SSD の `F:\info-digest-backup\`（新しい8つ）と Google ドライブの `マイドライブ\info-digest-backup\`（新しい2つ）に置いています。
+`%USERPROFILE%\.notebooklm\` はパスワード相当なので入れていません（3-7 でログインし直す）。
+
+**バックアップから戻す**（7-Zip が要る。3-2 で入れる）
+1. 外付け SSD（無ければ、Google ドライブのアプリにログインして Drive）から、いちばん新しい `info-digest-YYYYMMDD.7z` をデスクトップなどにコピーする。
+2. 7-Zip で開き、合言葉（紙などに控えたもの。`.env` の `BACKUP_PASSWORD`）を入れる。
+3. 中は元の場所の形（`D_\info-digest\.local\…`、`C_\Users\<名前>\AppData\…` など）になっている。`D_` は D ドライブ。
+   3-3 でリポジトリを取ってきたあと、`.env` と `.local\` を `D:\info-digest\` に、ほかもそれぞれ元の場所に戻す（ユーザー名が変わったら、その名前のフォルダへ）。
+4. 3-4 から続ける（`.env` を作り直す 3-6 は飛ばせる）。
 
 | 場所 | 中身 | 無いとどうなるか |
 |---|---|---|
@@ -77,7 +87,7 @@ Public リポジトリなので、秘密情報と個人のデータは GitHub �
 PowerShell で（winget は Windows 11 に最初から入っています）:
 
 ```powershell
-winget install Git.Git Python.Python.3.14 Gyan.FFmpeg Tailscale.Tailscale
+winget install Git.Git Python.Python.3.14 Gyan.FFmpeg Tailscale.Tailscale 7zip.7zip   # 7-Zip はバックアップを戻すのに使う
 # ComfyUI を使うなら
 winget install Docker.DockerDesktop
 ```
