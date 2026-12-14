@@ -1528,6 +1528,10 @@ _weeks = {"20261120-old": {"title": "古い", "episodes": 7, "dir": str(_sd / "o
 _pub = {"start": "2026-11-30", "every_weeks": 2, "first_week": "20261125-a"}
 assert spd.schedule(_weeks, _pub)[:1] == ("20261125-a",)                          # first_week より前の週は出さない
 assert spd.schedule(_weeks, _pub)[2] == _anc
+# マガジンの名前にメモ（URL・作成日）が続いていても、URL より前だけで探す（2026-12-14）
+assert spd.magazine_name({"magazine": "並べて読む: 【タキサン】 https://note.com/x/m/abc（2026-12-04 作成・非公開）"}, "タキサン") == "並べて読む: 【タキサン】"
+assert spd.magazine_name({"magazine": "【タキサン】"}, "タキサン") == "【タキサン】"
+assert spd.magazine_name({}, "タキサン") == "タキサン"
 _wd, _w = _wa, _weeks["20261125-a"]
 assert spd.plan(_wd, _w, _anc, dt.date(2026, 11, 27))[0] == "remind"             # 3日前から: 扉絵がまだ
 assert spd.plan(_wd, _w, _anc, dt.date(2026, 11, 20))[0] == "none"               # まだ先

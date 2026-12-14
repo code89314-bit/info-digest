@@ -23,6 +23,7 @@ usage: python src/series_publish_daily.py [--date YYYY-MM-DD] [--dry-run]
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -103,6 +104,13 @@ def plan(week_dir: Path, w: dict, start: dt.date, today: dt.date, remind_days: i
     return ("publish", n, "")
 
 
+def magazine_name(w: dict, title: str) -> str:
+    """マガジンを探す名前。state.json の magazine にメモ（URL・作成日）が続いていても、URL より前だけを使う
+    （2026-12-14: 「並べて読む: 【タキサン】 https://...（2026-12-04 作成・非公開）」で見つからず公開が止まった）。"""
+    m = re.split(r"\s*https?://", str(w.get("magazine") or ""))[0].strip()
+    return m or title
+
+
 def publish(week_dir: Path, n: int, title: str) -> tuple[str, str, str]:
     """第n回を note に出して公開し、マガジンに追加する。戻り値は（記事のURL, マガジンの状態, 編集画面のURL）。"""
     import note_publish
@@ -152,7 +160,7 @@ def main() -> None:
         series_review.say(cfg, f"⏸ 連載（{title}）: {why}")
         return
     try:
-        url, state, edit = publish(week_dir, n, str(w.get("magazine") or title))   # 名前が題を含まないマガジンは magazine で指定
+        url, state, edit = publish(week_dir, n, magazine_name(w, title))   # 名前が題を含まないマガジンは magazine で指定
     except Exception as ex:   # noqa: BLE001
         series_review.say(cfg, f"❌ 連載（{title}）第{n}回を公開できませんでした（{str(ex)[:400]}）")
         raise
