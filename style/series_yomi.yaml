@@ -480,3 +480,13 @@ drugs:           # 薬の名前（一般名・商品名。台本で初めて出�
   CPS: シーピーエス                    # PD-L1 の combined positive score
   TSH: ティーエスエイチ
   HBOC: エイチボック    # 要確認（遺伝性乳癌卵巣癌）
+  BRCA1: ブラカワン    # 2026-12-14 周術期乳がん第11回
+  BRCA2: ブラカツー
+  PALB2: パルブツー    # 要確認
+  CHEK2: チェックツー    # 要確認
+  OlympiA: オリンピア    # 要確認
+  NRG Oncology: エヌアールジー オンコロジー
+  CPS & EG: シーピーエス アンド イージー
+  BRACAnalysis: ブラカナリシス    # 要確認
+  MyChoice: マイチョイス
+  HRD: エイチアールディー
