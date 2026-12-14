@@ -9,6 +9,8 @@
 Boxes go through Create Bounding Boxes (PPM) -> MOSS-Image Layout Prompt, so text boxes render their exact text.
 Optional "refs": ["<image path>", ...] (+ "ref_strength", default 1.0): reference images (style / composition) shown to the
 text encoder through MOSS-Image Edit (PPM), without a VAE and without an edit LoRA (2026-12-04). Scaled to ~1 MP first.
+Optional "init": "<image>", "mask": "<image, white = redraw>", "denoise": 0.5 redraws part of an existing picture
+(img2img; paste the untouched part back afterwards so the VAE round trip does not soften it).
 Needs the GPU (stop Strata first). Output: <out_dir>/<name>-s<seed>_0000N_.png
 
 usage: python cover_moss.py <layout.json> [<layout.json> ...] --out <dir>
@@ -73,6 +75,16 @@ def graph(lay: dict, seed: int, refs: list[str] | None = None) -> dict:
             edit[f"images.image_{i - 1}"] = [f"4{i}", 0]   # autogrow names start at image_0
         g["30"] = {"class_type": "MOSSImageEditPPM", "inputs": edit}
         g["6"]["inputs"]["clip"] = ["30", 0]
+    if lay.get("init"):   # redraw part of an existing picture: "init" image, "mask" (white = redraw), "denoise"
+        g["50"] = {"class_type": "LoadImage", "inputs": {"image": lay["_init"]}}
+        g["51"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["50", 0], "vae": ["3", 0]}}
+        lat = ["51", 0]
+        if lay.get("mask"):
+            g["52"] = {"class_type": "LoadImageMask", "inputs": {"image": lay["_mask"], "channel": "red"}}
+            g["53"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": lat, "mask": ["52", 0]}}
+            lat = ["53", 0]
+        g["14"]["inputs"]["latent_image"] = lat
+        g["13"]["inputs"]["denoise"] = lay.get("denoise", 0.5)
     return g
 
 
@@ -93,6 +105,9 @@ def main() -> None:
     for f in a.layouts:
         lay = json.loads(Path(f).read_text(encoding="utf-8"))
         refs = [upload(r) for r in lay.get("refs") or []]
+        for k in ("init", "mask"):
+            if lay.get(k):
+                lay["_" + k] = upload(lay[k])
         for s in lay.get("seeds", [1]):
             ids.append(post("/prompt", {"prompt": graph(lay, s, refs)})["prompt_id"])
     print("queued", len(ids), flush=True)
