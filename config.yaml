@@ -306,6 +306,38 @@ news:
       - name: "Google News: US announcements"
         url: https://news.google.com/rss/search?q=Nvidia%20OR%20Alphabet%20OR%20Google%20OR%20Meta%20announces%20OR%20unveils%20OR%20deal%20OR%20acquisition%20OR%20guidance%20when%3A1d&hl=en-US&gl=US&ceid=US:en
 
+  # ---- PC の見守りの欄（src/pc_health.py。2026-12-15 本人）。いちばん最後に1つ付きます（LLM は使わない） ----
+  # GPU が外れる不具合を受けて BIOS を 1846 に更新した（2026-12-15）。BIOS の新しい版・CPU（Core i7-13700K）の
+  # 不具合のニュースに気づかないのがリスクなので、毎朝この PC の状態と一緒に確かめる。
+  # 困ったことがあるときは、欄の色がオレンジになり、先頭に ⚠️ で出ます
+  pc_health:
+    enabled: true
+    title: 🖥️ PC の見守り
+    # マザーボードの型番（ASUS のサポートの API で、新しい BIOS を探す）。名前の似た「… WIFI」「… D4」は別の製品
+    model: PRIME Z790-P
+    # CPU のマイクロコードがこれより古ければ知らせる（Intel の第13・14世代の劣化の対策は 0x12B 以降）
+    microcode_min: "0x12B"
+    # GPU の電力の上限（W）。再起動で 285 W に戻ったら、nvidia-smi -pl のコマンドを添えて知らせる。知らせないなら削除
+    power_limit_w: 200
+    # GPU にダミープラグを挿している（HDMI の切り替えで GPU が外れる対策。2026-12-15）。認識されていなければ知らせる
+    expect_dummy_plug: true
+    # WHEA（ハードウェアのエラー。GPU・SSD のつながり口のエラーもここに出る）を数える時間
+    whea_hours: 24
+    # true にすると、知らせることが無い日は欄を出さない（false: 毎日1つ出す。欄が出ないことで、見守りが止まったと気づける）
+    only_when_alert: false
+    # Intel の CPU の不具合のニュース（Googleニュースの検索RSS。when:2d = 直近2日）。一度出した見出しは出さない
+    news_lookback_hours: 48
+    max_news: 3
+    # 見出しにこの言葉のどれかを含むものだけ（関係の無い Intel のニュースを外す。大文字・小文字は区別しない）
+    news_must: [microcode, マイクロコード, Raptor Lake, 13th Gen, 14th Gen, 第13世代, 第14世代, Vmin, 13700K]
+    news_sources:
+      # 検索語: Intel microcode OR "Raptor Lake" OR "13th Gen" OR "14th Gen" instability OR degradation OR Vmin OR crash when:2d
+      - name: "Google News: Intel CPU instability"
+        url: https://news.google.com/rss/search?q=Intel%20microcode%20OR%20%22Raptor%20Lake%22%20OR%20%2213th%20Gen%22%20OR%20%2214th%20Gen%22%20instability%20OR%20degradation%20OR%20Vmin%20OR%20crash%20when%3A2d&hl=en-US&gl=US&ceid=US:en
+      # 検索語: インテル OR Intel 第13世代 OR 第14世代 OR マイクロコード 不具合 OR 不安定 OR 劣化 when:2d
+      - name: "Googleニュース: Intel CPU の不具合"
+        url: https://news.google.com/rss/search?q=%E3%82%A4%E3%83%B3%E3%83%86%E3%83%AB%20OR%20Intel%20%E7%AC%AC13%E4%B8%96%E4%BB%A3%20OR%20%E7%AC%AC14%E4%B8%96%E4%BB%A3%20OR%20%E3%83%9E%E3%82%A4%E3%82%AF%E3%83%AD%E3%82%B3%E3%83%BC%E3%83%89%20%E4%B8%8D%E5%85%B7%E5%90%88%20OR%20%E4%B8%8D%E5%AE%89%E5%AE%9A%20OR%20%E5%8A%A3%E5%8C%96%20when%3A2d&hl=ja&gl=JP&ceid=JP:ja
+
   # ---- 沿線の情報の欄（src/local_events.py）。株式の欄の次に1つ付きます（問い合わせが1回増える） ----
   # 申込が要るイベント・イベント・新しいお店を見出しから拾い、日付・締切を覚えておいて、近づいたら「⏰ もうすぐ」で毎朝知らせます。
   # 見つけたものは .local/state/local_events.json（手で消してもよい）。日付は見出しに書いてあるものだけ

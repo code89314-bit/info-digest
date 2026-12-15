@@ -925,6 +925,49 @@ d = market.build_embed(MCFG)["description"]
 assert "グーグルが新型AI" in d and "インテル" not in d   # 対象外の企業の発表は載せない
 print("✅ market")
 
+# ---------- 朝のニュースの PC の見守りの欄（news.pc_health） ----------
+import pc_health  # noqa: E402
+
+ASUS = {"Result": {"Obj": [
+    {"Name": "BIOS", "Files": [
+        {"Version": "1840", "ReleaseDate": "2026/09/23", "Description": "Improve memory", "DownloadUrl": {"Global": "https://x/1840.zip?model=a"}},
+        {"Version": "1846", "ReleaseDate": "2026/11/17", "Description": "1. Improve stability<br/>2. Security fix CVE-1&amp;2", "DownloadUrl": {"Global": "https://x/1846.zip?model=a"}},
+        {"Version": "Beta", "ReleaseDate": "", "Description": ""}]},
+    {"Name": "Intel ME", "Files": [{"Version": "9999", "Description": "ME"}]}]}}
+bl = pc_health.parse_bios(ASUS)
+assert [f["version"] for f in bl] == ["1846", "1840"], bl   # BIOS の組だけ・新しい順（ME は入れない）
+assert bl[0]["desc"] == "1. Improve stability / 2. Security fix CVE-1&2" and bl[0]["url"] == "https://x/1846.zip"
+HC = {"pc_health": {"enabled": True, "power_limit_w": 200, "news_sources": [{"name": "n", "url": "u"}],
+                    "news_must": ["microcode"]}}
+pc_health.read_bios_microcode = lambda: {"bios": "1846", "microcode": 0x12F}
+pc_health.whea_count = lambda hours: 0
+pc_health.gpu_status = lambda: {"name": "NVIDIA GeForce RTX 4070 Ti SUPER", "attached": "Yes", "power": 200.0, "gen": "4"}
+pc_health.latest_bios = lambda model: bl
+pc_health.fetch_rss = lambda src, since: []
+e = pc_health.build_embed(HC)
+d = e["description"]
+assert "1846（最新）" in d and "0x12F（対策済み）" in d and "RTX 4070 Ti SUPER｜ダミープラグ あり｜電力の上限 200 W" in d, d
+assert "0 件" in d and "⚠️" not in d and e["color"] == pc_health.OK
+assert pc_health.build_embed({"pc_health": {**HC["pc_health"], "only_when_alert": True}}) is None   # 知らせることが無い日は出さない
+# 古い BIOS・古いマイクロコード・電力の上限が戻った・ダミープラグが外れた・WHEA・ニュース（2回目は出さない）
+pc_health.read_bios_microcode = lambda: {"bios": "1601", "microcode": 0x11F}
+pc_health.whea_count = lambda hours: 3
+pc_health.gpu_status = lambda: {"name": "RTX", "attached": "No", "power": 285.0, "gen": "4"}
+pc_health.fetch_rss = lambda src, since: [{"title": "Intel ships microcode 0x130", "link": "https://n/1"},
+                                          {"title": "Intel earnings", "link": "https://n/2"}]
+e = pc_health.build_embed(HC)
+d = e["description"]
+assert e["color"] == pc_health.WARN and "新しい版 **1846**" in d and "大事な更新" in d and "ほかに 1840" in d, d
+assert "0x11F" in d and "nvidia-smi -pl 200" in d and "ダミープラグが認識されていません" in d and "**3 件**" in d, d
+assert "[Intel ships microcode 0x130](https://n/1)" in d and "earnings" not in d, d   # news_must で関係の無いものを外す
+assert "microcode 0x130" not in pc_health.build_embed(HC)["description"]   # 一度出した見出しは出さない
+pc_health.gpu_status = lambda: None
+assert "GPU が見えません" in pc_health.build_embed(HC)["description"]
+pc_health.latest_bios = lambda model: (_ for _ in ()).throw(OSError("down"))
+pc_health.read_bios_microcode = lambda: {"bios": "1846", "microcode": 0x12F}
+assert "1846（ASUS に確かめられませんでした）" in pc_health.build_embed(HC)["description"]   # ASUS が落ちても欄は出す
+print("✅ pc_health")
+
 # ---------- 朝のニュースの沿線の欄（news.local） ----------
 import local_events  # noqa: E402
 
