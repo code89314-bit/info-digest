@@ -600,6 +600,20 @@ def add_market(cfg: dict, embeds: list[dict]) -> None:
         embeds.insert(1 if embeds and (embeds[0].get("title") or "").startswith("📋") else 0, mk)
 
 
+def add_pc_health(cfg: dict, embeds: list[dict]) -> None:
+    """news.pc_health: PC の見守りの欄（src/pc_health.py）を最後に入れる（BIOS・CPU のマイクロコード・GPU・WHEA）。"""
+    if not (cfg.get("pc_health") or {}).get("enabled"):
+        return
+    import pc_health
+    try:
+        e = pc_health.build_embed(cfg)
+    except Exception as ex:   # noqa: BLE001  見守りの欄が作れなくてもニュースは投稿する
+        print("PC の見守りの欄を作れませんでした:", ex)
+        e = None
+    if e:
+        embeds.append(e)
+
+
 def post_local_summary(cfg: dict) -> None:
     """news.local.summary: 受付中・開催中のまとめ（別のチャンネル）。"""
     if not (cfg.get("local") or {}).get("enabled"):
@@ -636,7 +650,7 @@ PREPARED_MAX_HOURS = 12   # これより古い作り置きは使わない（い�
 
 
 def post_prepared(section: str, cfg: dict) -> bool:
-    """phase=post: 夜中（phase=prepare）に作り置いた投稿に、株式の欄を足して投稿する。
+    """phase=post: 夜中（phase=prepare）に作り置いた投稿に、株式の欄（と PC の見守りの欄）を足して投稿する。
 
     作り置きが無い・古いときは False（呼び出し側がいつもどおり作る）。
     """
@@ -651,6 +665,7 @@ def post_prepared(section: str, cfg: dict) -> bool:
         return False
     embeds = prep.get("embeds") or []
     add_market(cfg, embeds)
+    add_pc_health(cfg, embeds)
     post_local_summary(cfg)
     state = load_state(section)
     ids = publish(section, cfg, state, prep.get("content") or "", embeds)
@@ -726,6 +741,8 @@ def main(section: str = "ai_digest", seed: bool = False, phase: str = "") -> Non
                     post_local_summary(cfg)
                 at = sum(1 for e in embeds[:2] if e["title"].startswith(("📋", "📈")))   # まとめ・株式の次
                 embeds[at:at] = lo
+            if not prepare:   # PC の見守りの欄は最後に（投稿の直前に PC の状態を読む）
+                add_pc_health(cfg, embeds)
             content = f"{icon} **{title}**（{jst}）候補{len(items)}件から{len(picked)}件"
             if cfg.get("notice"):
                 content += f"\n-# {cfg['notice'].strip()}"
