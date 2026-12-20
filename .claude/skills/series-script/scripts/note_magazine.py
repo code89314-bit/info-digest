@@ -36,17 +36,18 @@ def main() -> None:
         page.wait_for_timeout(4000)
         dlg = page.locator("[role=dialog]:visible")          # the crop dialog after choosing the image
         scope = dlg.last if dlg.count() else page            # (a hidden 保存 elsewhere on the page can come first)
-        for name in ["保存", "完了", "適用", "決定"]:
+        for name in ["この画像を使う", "保存", "完了", "適用", "決定"]:
             b = scope.get_by_role("button", name=name, exact=True)
             if b.count() and b.first.is_visible():
                 b.first.click()
                 page.wait_for_timeout(3000)
                 break
-        page.locator("input#name").fill(a.title)
+        # the title box has a generated id now (2026-12-14); take the first visible text box that is not the site search
+        page.locator("input:visible:not([name=q]):not([type=checkbox]):not([type=file]):not([type=radio])").first.fill(a.title)
         page.locator("textarea").first.fill(a.desc)
-        cb = page.locator("input[type=checkbox]").first      # 公開設定: checked = public
+        cb = page.locator("input[role=switch][aria-labelledby=magazine-create-status-label]")   # 公開設定: checked = public
         if cb.is_checked():
-            page.get_by_text("公開", exact=True).last.click()
+            cb.click()   # the switch input covers its label (2026-12-14)
             page.wait_for_timeout(800)
         print("public:", cb.is_checked())
         page.screenshot(path=str(out / "magazine-form.png"), full_page=True)
