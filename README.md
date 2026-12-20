@@ -48,7 +48,7 @@ GPU は1枚なので、使うものを切り替えます（`D:\Strata\scripts\`�
 |---|---|---|
 | LLM（ふだん） | Strata（Qwen3.6） | `llm-mode.ps1`。PC起動時は keepalive が自動で起動 |
 | ルナ | llama.cpp（Gemma 4 26B heretic） | Bot がルナを選ぶと `luna-mode.ps1` を自動で実行 |
-| ComfyUI | Docker の comfyui コンテナ | `comfy-mode.ps1` |
+| ComfyUI | Docker の comfyui コンテナ | `comfy-mode.ps1`。デスクトップの「ComfyUI 起動」ボタンでも（`scripts/comfy_button.py`。作るのは `.venv\Scripts\python.exe scripts\comfy_button.py --install`。ANIMA Helper が動いていること） |
 
 朝の定期実行は、ルナや ComfyUI に GPU を貸していても自動で Strata に戻してから動きます。
 
