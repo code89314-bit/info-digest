@@ -751,6 +751,10 @@ series:
   # できた音声を 10MB 以下に縮めて、上の webhook_env の Discord にも貼る（2026-11-25 本人。note の下書きの音声は
   # 公開するまで聴けないため）。false にすると貼らない
   audio_discord: true
+  # 音声を Whisper（CPU だけ。GPU・Strata は使わない）で文字起こしし、Claude が台本・事実カードと照らして、
+  # 言い回しの変化・数字の取り違え・繰り返しなどを Discord に貼る（2026-12-24 本人。src/series_listen.py、6〜8分）。
+  # 指摘するだけで、音声を直したり OK を付けたりはしない。false にすると確かめない
+  audio_check: true
   # ---- 記事を公開する（2026-11-29 本人。2026-12-03 に「2週に1シリーズ・作り置き」に変更。タスク「info-digest series publish」）----
   # src/series_publish_daily.py が毎日 at の時刻に1本だけ公開し、週のマガジンに追加して Discord に知らせます。
   #   作る（毎日 14:00）と出す（ここ）は別の予定。作ったものは PC にたまっていく（note の下書きは使わない）。
@@ -1175,6 +1179,7 @@ backup:
   exclude:
     - 'D:\info-digest\.local\series\_backup'         # 連載の作業前の控え（3GB。週のフォルダは別に入る）
     - 'D:\info-digest\.local\logs'                   # ログ（Webhook の URL が出ていることがある・要らない）
+    - 'D:\info-digest\.local\whisper'                # 文字起こしのモデル（3GB。入れ直せば戻る）
     - '%LOCALAPPDATA%\Strata\install\third_party'    # Strata のプログラム本体（入れ直せば戻る）
   exclude_names: [__pycache__]
   # %USERPROFILE%\.notebooklm（Google のログイン。パスワード相当）は入れない: PC を直したらログインし直す

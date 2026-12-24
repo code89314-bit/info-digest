@@ -1540,6 +1540,52 @@ assert series_audio.target({"status": "error", "action": "ep", "week": "w", "epi
 assert series_audio.target({"status": "ok", "action": "ep", "week": "no-such-week", "episode": 4}) is None   # 台本が無い
 print("✅ series audio")
 
+# ---------- 週の連載: 音声の文字起こしと台本の照合（src/series_listen.py。2026-12-24 本人） ----------
+import series_listen  # noqa: E402
+_lr = [{"start": 5.0, "end": 9.0, "text": "5年生存率は39.2%です"}, {"start": 65.2, "end": 70.0, "text": "差は、ありませんでした。"},
+       {"start": 130.0, "end": 133.0, "text": "差はありませんでした"}]
+assert series_listen.transcript_text(_lr).splitlines()[1] == "1:05 差は、ありませんでした。"
+_lf = {"kind": "事実の違い", "source": "s", "why": "w", "fix": "耳で確かめる"}
+_lv = series_listen.verify([{**_lf, "level": "mid", "time": "2:09", "heard": "差はありませんでした。"},
+                            {**_lf, "level": "low", "time": "0:01", "heard": "文字起こしに無い文"},
+                            {**_lf, "level": "high", "time": "0:59", "heard": "生存率は39.2%"}], _lr)
+assert [f["time"] for f in _lv] == ["0:05", "2:10", "0:01"]                      # 重い順。時刻は実際の位置（2回あれば近いほう）
+assert _lv[2].get("unverified") and not _lv[0].get("unverified")
+_lm = series_listen.message(4, "題", 16.2, {"summary": "要約", "findings": _lv})
+import yomi_errata as _ye  # noqa: E402
+assert _ye.SERIES_POST.search(_lm).groups() == ("4", "題")                       # この投稿への「OK」・読みの返信も、どの回か分かる
+assert "文字起こしに無い文" not in _lm and "🔴 直したい 1件" in _lm                 # 参考（low）は添付だけ
+_lm = series_listen.message(4, "題" * 30, 16.2, {"summary": "要" * 900, "findings": [{**_lv[0], "why": "理" * 300, "heard": "聞" * 200}] * 12})
+assert len(_lm) < 2000 and "件は添付に" in _lm
+assert "✅ 指摘なし" in series_listen.message(1, "", 10, {"summary": "", "findings": []})
+_lk = (series_listen.transcribe, series_listen.ask_claude)
+_seen = []
+series_listen.transcribe = lambda audio, spans=None: (_seen.append(spans), [{"start": a, "end": b, "text": "聞き直した文"} for a, b in spans])[1]
+series_listen.ask_claude = lambda p: (_seen.append(p), {"summary": "後", "findings": []})[1]
+assert series_listen.recheck("P", {"summary": "前", "findings": _lv}, TMP / "x.mp3")["summary"] == "後"
+assert _seen[0] == [(1, 19), (126, 144)] and "聞き直した文" in _seen[1]             # 参考（low）は聞き直さない
+assert series_listen.recheck("P", {"summary": "前", "findings": [_lv[2]]}, TMP / "x.mp3")["summary"] == "前"
+series_listen.transcribe, series_listen.ask_claude = _lk
+_lo = (series_listen.check, series_audio.tell)
+_said, _run = [], {}
+series_audio.tell = lambda cfg, t: _said.append(t)
+
+
+def _boom(*a, **k):
+    raise RuntimeError("だめ https://discord.com/api/webhooks/1/abc")
+
+
+series_listen.check = _boom
+assert series_audio.listen({}, TMP, 4, TMP / "x.mp3", _run) is None               # 失敗しても止まらない（音声は貼る）
+series_audio.tell_check({}, TMP, 4, None, _run)
+assert "確かめができていません" in _said[0] and "abc" not in _said[0]
+_run = {}
+assert series_audio.listen({"audio_check": False}, TMP, 4, TMP / "x.mp3", _run) is None and not _run
+series_audio.tell_check({}, TMP, 4, None, _run)
+assert len(_said) == 1                                                           # 切ってあるときは何も言わない
+series_listen.check, series_audio.tell = _lo
+print("✅ series listen")
+
 # ---------- 週の連載: note の下書き（src/series_note.py） ----------
 import series_note  # noqa: E402
 h = series_note.md_to_html("# 題\n## 年表\n| 年月 | 出来事 |\n|---|---|\n| 2002年7月 | **承認** |\n\n- 箇条\n本文 [出典](https://example.org)")
