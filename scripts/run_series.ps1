@@ -36,6 +36,7 @@ Log "claude exit: $LASTEXITCODE"
 & $python (Join-Path $root 'src\series_notify.py') --started $started --log $log 2>&1 | ForEach-Object { Log $_ }
 
 # A new episode script -> its NotebookLM audio (src\series_audio.py; 20-30 min; config series.audio). Added 2026-11-23.
-# It posts the audio as soon as it is made, then stocks the note page on this PC (week folder, note\ep<n>.html) and posts it.
+# Then Whisper (CPU only) transcribes it and Claude checks it against the script (src\series_listen.py, 6-8 min; config
+# series.audio_check, added 2026-12-24). It posts the audio and the findings, then stocks the note page on this PC (week folder, note\ep<n>.html) and posts it.
 & $python (Join-Path $root 'src\series_audio.py') --started $started 2>&1 | ForEach-Object { Log $_ }
 Log 'done'

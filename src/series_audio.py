@@ -7,6 +7,7 @@
 設定 config.yaml の series.audio（false で作らない）。音声の枠（1日5本、学習・ニュース・ギモン深堀りと共通）を1本使う。
 できた音声は 10MB 以下に縮めて Discord（series.webhook_env）にも貼る（2026-11-25 本人。note の下書きの音声は公開するまで聴けないため）。
 series.audio_discord: false で貼らない。貼れなかったら "audio_post_error" を足す。
+音声ができたら、貼る前に Whisper で文字起こしして Claude が台本と照らし、指摘を音声のすぐ下に貼る（2026-12-24 本人。series_listen.py）。
 
 usage: python src/series_audio.py --started <ISO 日時>
 """
@@ -80,6 +81,35 @@ def stock(d: Path, n: int, run: dict) -> None:
         run["stock_error"] = str(ex)[:300]
 
 
+def listen(cfg: dict, d: Path, n: int, mp3: Path, run: dict) -> tuple | None:
+    """音声を Whisper で文字起こしし、Claude が台本・事実カードと照らす（2026-12-24 本人。src/series_listen.py）。"""
+    if not cfg.get("audio_check", True):
+        return None
+    try:
+        import series_listen
+        got = series_listen.check(d, n, mp3)
+        run["audio_check"] = {k: sum(f["level"] == k for f in got[1]["findings"]) for k in series_listen.LEVELS}
+        print(f"文字起こしの確かめ: {run['audio_check']}", flush=True)
+        return got
+    except Exception as ex:   # noqa: BLE001  確かめられなくても、音声は貼って知らせる
+        run["audio_check_error"] = series_notify.mask(str(ex))[:300]
+        print("文字起こしの確かめに失敗:", run["audio_check_error"], flush=True)
+        return None
+
+
+def tell_check(cfg: dict, d: Path, n: int, checked: tuple | None, run: dict) -> None:
+    """確かめの結果を Discord に貼る。できなかったときも、黙らずに知らせる。"""
+    if checked:
+        try:
+            import series_listen
+            series_listen.post(cfg, d, n, *checked)
+            return
+        except Exception as ex:   # noqa: BLE001
+            run["audio_check_error"] = "Discord に貼れない: " + series_notify.mask(str(ex))[:250]
+    if run.get("audio_check_error"):
+        tell(cfg, f"⚠ 週の連載 第{n}回は、文字起こしの確かめができていません（{run['audio_check_error']}）。音声は耳で確かめてください")
+
+
 def script_title(d: Path, n: int) -> str:
     m = re.search(r"^title:\s*(.+)$", (d / f"ep{n}-script.md").read_text(encoding="utf-8"), re.M)
     return m.group(1).strip() if m else ""
@@ -109,6 +139,7 @@ def main() -> None:
         got = parse(out)
         if got:
             run["audio"], run["audio_minutes"] = got
+            checked = listen(cfg, d, n, d / "audio" / got[0], run)   # 文字起こしと照合（8分くらい）。失敗しても音声は貼る
             if cfg.get("audio_discord", True):
                 try:
                     post_audio(cfg, d / "audio" / got[0], n, script_title(d, n))
@@ -116,6 +147,7 @@ def main() -> None:
                 except Exception as ex:   # noqa: BLE001  貼れなくても音声はできている
                     run["audio_post_error"] = series_notify.mask(str(ex))[:300]
                     tell(cfg, f"🎧 週の連載 第{n}回の音声はできましたが、Discord に貼れませんでした（{run['audio_post_error']}）")
+            tell_check(cfg, d, n, checked, run)
             stock(d, n, run)
         else:
             tail = [ln for ln in out.strip().splitlines() if ln.strip()][-1:] or [f"exit {p.returncode}"]
