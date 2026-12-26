@@ -1,0 +1,11 @@
+[Unit]
+Description=Discord bot that wakes the main PC
+
+[Service]
+WorkingDirectory=%h/wake
+ExecStart=%h/wake/.venv/bin/python wake_bot.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target
