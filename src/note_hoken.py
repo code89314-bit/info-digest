@@ -606,8 +606,8 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
                 note_line += "\n-# 仕上げが終わっていないので公開しませんでした（直して手で公開してください）"
             elif pub.get("enabled"):
                 try:
-                    got, state = note_publish.publish_draft(url, **publish_args(pub, doc))
-                    note_line = f"note に公開しました（{state}）: {got}"
+                    got, published = note_publish.publish_draft(url, **publish_args(pub, doc))
+                    note_line = f"note に公開しました（{published}）: {got}"
                 except Exception as ex:   # noqa: BLE001  公開できなくても下書きは残っている
                     note_line += f"\n-# 公開できませんでした（手で公開してください）: {str(ex)[:300]}"
         except note_publish.NeedLogin as ex:

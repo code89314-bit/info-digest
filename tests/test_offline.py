@@ -1284,6 +1284,18 @@ assert sorted(picks[:2]) == ["1-a.png", "2-b.png"] and picks[2] == picks[0]
 assert note_hoken.pool_image({"cover_pool": str(pool)}, mon) == note_hoken.pool_image({"cover_pool": str(pool)}, mon + dt.timedelta(days=4)) \
     or (mon.toordinal() // 7) != ((mon + dt.timedelta(days=4)).toordinal() // 7)
 assert note_hoken.pool_image({}, mon) is None and note_hoken.pool_image({"cover_pool": str(TMP / "none")}, mon) is None
+# 自動で公開したあとも、テーマと資料を記録して Discord に知らせる（2026-12-23: 公開の結果で state を上書きして落ちていた）
+_hk = (note_publish.save_draft, note_publish.publish_draft, note_hoken.post_discord_file)
+_posts = []
+note_publish.save_draft = lambda *a, **k: ("https://n/x", [])
+note_publish.publish_draft = lambda *a, **k: ("https://n/pub", "無料で公開")
+note_hoken.post_discord_file = lambda *a, **k: _posts.append(k.get("content"))
+note_hoken.make({**HKCFG, "note_post": {"enabled": True}, "auto_publish": {"enabled": True}}, dt.date(2026, 10, 28),
+                dry_run=False, with_audio=False, nb_factory=HokenNB)
+assert common.load_state("note_hoken")["history"][-1]["date"] == "2026-10-28"
+assert len(_posts) == 2 and "note に公開しました（無料で公開）: https://n/pub" in _posts[0]
+note_publish.save_draft, note_publish.publish_draft, note_hoken.post_discord_file = _hk
+common.save_state("note_hoken", {})
 print("✅ note_hoken")
 
 # ---------- qa_deep（疑問深堀り）：患者情報の確認・解釈・資料・まとめ・音声の枠 ----------
