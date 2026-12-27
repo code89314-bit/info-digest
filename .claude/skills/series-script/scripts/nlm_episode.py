@@ -19,11 +19,14 @@ sys.path.insert(0, str(ROOT / "src"))
 import common  # noqa: E402
 import podcast_nlm  # noqa: E402
 
+# 「結果の強さ」「対象と条件」の2行は、大腸がん8回分の文字起こしの照合で多かったずれ（2026-12-24 本人）
 INSTRUCTIONS = """日本の病院薬剤師向けの、週の連載の学習番組の1回分。
 資料の「台本」の流れ（話題の順番・論点・数字・歴史の順）に沿って、2人で自然な会話として話す。台本のせりふをそのまま読む必要はない。
 - 話す内容は資料（台本と事実カード）にあることだけ。資料にない数値・年・試験名・推奨は足さない。
 - 「台本」「資料によると」「このノート」とは言わない。番組の名前や自己紹介も言わない（冒頭のタイトルコールと締めは別に付ける）。
 - いきなり本題から始め、最後は「今日のポイント」を3つにまとめ、次回予告の問いで終える。
+- 結果の強さを変えない。「非劣性」「差が示されなかった」を「差がない」「同じ」「効かない」「意味がない」と言い換えず、「かもしれない」「解釈」を断定しない。
+- 数字や結論を言うときは、どの試験の、どんな対象の話かを必ず一緒に言う。台本にある条件・限定は、短くしても省かない。
 - リスナーは基礎の固い薬剤師。基礎の説明は挟まない。個別の患者への判断はしない。
 """
 
@@ -37,6 +40,22 @@ def plain(script: Path) -> str:
         ln = re.sub(r"（[^）]*）", "", ln).replace("[間]", "").replace("[笑]", "")
         out.append(ln.rstrip())
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+SPELL_FILE = ROOT / "style" / "nlm_spell.yaml"
+
+
+def spell(text: str) -> str:
+    """style/nlm_spell.yaml の言葉を、資料の文の中で置きかえる（読み方の指示を守らなかった言葉。2026-12-18 本人）。"""
+    try:
+        import yaml
+        d = yaml.safe_load(SPELL_FILE.read_text(encoding="utf-8")) or {}
+    except Exception:   # noqa: BLE001  無ければ置きかえない
+        return text
+    for k, v in sorted(d.items(), key=lambda kv: -len(str(kv[0]))):   # 長い言葉から（CAPOX と CAPOX-B など）
+        if k and v:
+            text = re.sub(r"(?<![A-Za-z])" + re.escape(str(k)) + r"(?![A-Za-z])", str(v), text)
+    return text
 
 
 def main() -> None:
@@ -63,6 +82,13 @@ def main() -> None:
         # 性別は指定しない（試しでは男女が台本と逆になったが、途中で入れ替わらなかった。本人はそれでよいと判断）
         ins += ("- 台本の話者は2人。1人が「堀田」の役（解説の中心）、もう1人が「横井」の役（問い・確かめ・別の視点・まとめ）を、"
                 "最後まで入れ替えずに、台本の割り振りどおりに受け持つ。名前は呼ばない。\n")
+    note = d / f"ep{a.n}-audio-note.txt"
+    if note.exists():   # その回だけの注文（冒頭の掛け合いを省かない、など。2026-12-16 本人）
+        ins = ins.replace("いきなり本題から始め、", "")   # これがあると冒頭の掛け合いが前置き扱いで省かれる
+        ins += note.read_text(encoding="utf-8").strip() + "\n"
+    fix = d / f"ep{a.n}-audio-fix.txt"
+    if fix.exists():   # 作り直しのときだけ: 1本目で崩れた所（series_audio.py が書いて、終わったら消す。2026-12-26 本人）
+        ins += fix.read_text(encoding="utf-8").strip() + "\n"
     pod.update(instructions=ins, length=a.length, format="deep-dive", language="ja",
                title=f"連載音声 第{a.n}回")
     limit = int(pod.get("daily_limit", 5))
@@ -75,10 +101,10 @@ def main() -> None:
     nb = podcast_nlm.Notebook(pod, [])
     try:
         title = re.search(r"^title:\s*(.+)$", script.read_text(encoding="utf-8"), re.M)
-        body = plain(script)
+        body = spell(plain(script))
         nb.add_text(f"第{a.n}回 台本", body)
         facts = d / f"ep{a.n}-facts.md"
-        card = re.sub(r"\{([^|}]*)\|[^}]*\}", r"\1", facts.read_text(encoding="utf-8")) if facts.exists() else ""
+        card = spell(re.sub(r"\{([^|}]*)\|[^}]*\}", r"\1", facts.read_text(encoding="utf-8"))) if facts.exists() else ""
         if card:
             nb.add_text(f"第{a.n}回 事実カード", card)
         pod["yomi_scope"] = body + "\n" + card   # 読み方は、台本と事実カードに出てくる言葉だけ渡す（2026-11-24 本人）

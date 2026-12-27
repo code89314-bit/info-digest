@@ -753,8 +753,13 @@ series:
   audio_discord: true
   # 音声を Whisper（CPU だけ。GPU・Strata は使わない）で文字起こしし、Claude が台本・事実カードと照らして、
   # 言い回しの変化・数字の取り違え・繰り返しなどを Discord に貼る（2026-12-24 本人。src/series_listen.py、6〜8分）。
-  # 指摘するだけで、音声を直したり OK を付けたりはしない。false にすると確かめない
+  # OK は付けない（本人が決める）。false にすると確かめない
   audio_check: true
+  # 上の文字起こしに GPU を使う（2026-12-27 本人）。空きが少ない・GPU が見えない・失敗したときは、自動で CPU に戻る。false で CPU だけ
+  audio_check_gpu: true
+  # 切り取りや記事の補足では足りないとき、聞かずに1回だけ音声を作り直す（2026-12-26 本人。音声の枠をもう1本使う）。
+  # 目安: 「音声を作り直す」の指摘があるか、🔴🟡 が合わせて6件以上。指摘の少ないほうを使い、1本目は audio/_old に残す
+  audio_remake: true
   # ---- 記事を公開する（2026-11-29 本人。2026-12-03 に「2週に1シリーズ・作り置き」に変更。タスク「info-digest series publish」）----
   # src/series_publish_daily.py が毎日 at の時刻に1本だけ公開し、週のマガジンに追加して Discord に知らせます。
   #   作る（毎日 14:00）と出す（ここ）は別の予定。作ったものは PC にたまっていく（note の下書きは使わない）。
@@ -763,7 +768,8 @@ series:
   #   記事（ep<n>-article.md）か音声（audio/ep<n>-nlm.mp3）がそろっていない回も、その日は出しません。
   # 止めたいときは enabled: false（タスクは残したままで止まります）。
   publish:
-    enabled: true
+    # 2026-12-24 本人: 音声の照合（series.audio_check）で直す所が見つかったため、いったん停止。再開するときは true に戻す
+    enabled: false
     # 公開の対象にする最初の週（state.json の週ID）。これより前の週（EGFR のパイロット版）は出さない
     first_week: 20261125-bevacizumab
     # 2週ごとの起点の日。シリーズはこの日から every_weeks 週ごとの日に始まる（前のシリーズが終わった後の最初の日）
@@ -773,6 +779,10 @@ series:
     remind_days: 3
     # 公開する時刻（register_tasks.ps1 のタスクの時刻と合わせる）
     at: "12:00"
+
+  # 台本・音声ができたときに、note に出す形（<週>/note/ep<n>.html）を先に作って Discord に貼るか。
+  # 2026-12-27 本人「note の記事はスケジュールが来るまで作らない」→ false。公開の日に作り、その場で公開してマガジンに追加する
+  stock_note: false
 
   # 上から順に1週ずつ。type: structure（構造系）/ class（クラス追跡）/ drug（ドキュメンタリー）
   #   notebook: 使う専門ノートのキー（style/nlm_notebooks.yaml。ガイドライン PDF が入っている）
@@ -812,6 +822,7 @@ series:
     #   記事かマガジンの説明に出典を1行入れる。文面は同じフォルダの CREDIT.txt）。マガジンはまだ（シリーズを始める前に本人と決める）
     #   減量のエビデンスもこのシリーズの柱（2026-12-08 本人「大腸がんの中で、減量のエビデンスを確認したい。母数が多く、質問も多い分野」）:
     #   G-CSF 製剤を使わずに減量やストップアンドゴーで対応するのはなぜか、減量した場合のエビデンスは確立しているのか。
+    #   柱5（2026-12-14 本人）: 転移巣を切除できる場合など、大腸がんならではの治療。芯は治療ストラテジーとレジメン選択。詳しくは brief
     - {type: structure, title: 大腸がん, notebook: colorectal, episodes: 12, brief: colorectal.md}
   # あとでやる（2026-11-25 本人: EGFR を続けず、別の題材を挟んでから。必ずどこかでやる）。
   # 作る順に入れるときは weeks（ストック）の下に移す（weeks に置くと、前のシリーズが終わり次第、自動で準備が始まる）。
@@ -969,16 +980,18 @@ note_hoken:
     enabled: true
     headless: false
   # 下書き保存のあと公開する（2026-12-04 本人「保険の号を今後も自動で公開」）。仕上げ（画像・目次・音声）が残った号は公開しない。
-  #   水曜号は無料で公開（マガジンなし）。月曜号・金曜号は editions で上書き（管理者向けプラン限定＋マガジン。旧マスタープラン）。
-  #   plan: メンバーシップの「プラン限定公開」のプラン名。magazine: 名前にこれを含むマガジンに追加。
+  #   2026-12-27 本人: note のメンバーシップは使わない。3つの号とも無料で一般公開する。
+  #   水曜号も含めて3つとも「医科の保険・診療報酬マガジン」に追加する（水曜号は 2026-12-27 から）。月曜号・金曜号の設定は editions。
+  #   plan: メンバーシップの「プラン限定公開」のプラン名（いまは使わない。書かなければ誰でも全文読める）。magazine: 名前にこれを含むマガジンに追加。
   #   free_area: 試し読み（誰でも読める部分）。opening =「この記事について」だけ（本人が選んだ）。
   #   自動で公開する号では、編集後記の「【任意：ご自身で一言…】」の欄は出さない。false で下書きだけ（前の動き）
   auto_publish:
     enabled: true
+    magazine: 医科の保険・診療報酬マガジン   # note でマガジンの名前を変えたら、ここも直す
   # 月曜号・金曜号（2026-12-02 本人が決定）。同じタスク「info-digest note hoken」が月・水・金の 8:00 に動き、曜日で号を選ぶ。
   # 書かなかった項目は上の水曜号の設定を使う。病院だけ・医科だけ（調剤報酬・保険薬局・公費は扱わない）。
   #   magazine: 号のマガジン（Discord の知らせに出す。公開とマガジンへの追加は auto_publish が行う）。
-  #             月曜号・金曜号は「医科の保険・診療報酬マガジン」（2026-12-02 本人が作成。同日、メンバーシップ特典にした）
+  #             月曜号・金曜号は「医科の保険・診療報酬マガジン」（2026-12-02 本人が作成。2026-12-27 にメンバーシップ特典をやめて無料の一般公開に）
   #   weekday:  0=月 … 6=日
   #   focus / outline_focus / reader / issue_name / theme_rules: Strata・NotebookLM に渡す「どの範囲から選ぶか」
   #   shuffle:  true = 候補の資料をランダムに並べてから選ばせる（改定の資料全体から、毎回違うところを引く）
@@ -993,13 +1006,11 @@ note_hoken:
       enabled: true
       weekday: 0
       title: note 下書き（月曜・医科）
-      magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
+      magazine: 医科の保険・診療報酬マガジン
       label: 病院の算定（医科）
-      auto_publish:   # メンバーシップのプラン限定の特典。試し読みは「この記事について」だけ（2026-12-04 本人）
+      auto_publish:   # 無料で一般公開し、マガジンに追加する（2026-12-27 本人。前は管理者向けプラン限定）
         enabled: true
-        plan: 管理者向けプラン   # note のプラン名（2026-12-11 本人: 旧マスタープラン → 管理者向けプラン。名前を変えたらここも直す）
-        magazine: 医科の保険・診療報酬マガジン
-        free_area: opening
+        magazine: 医科の保険・診療報酬マガジン   # note でマガジンの名前を変えたら、ここも直す
       cover_pool: .local/note_covers/hoken-ika/issue/pool/mon
       issue_title: "【病院の算定・医科】{theme}"
       audio_title: "病院の算定・医科：{theme}（AI音声）"
@@ -1023,13 +1034,11 @@ note_hoken:
       enabled: true
       weekday: 4
       title: note 下書き（金曜・薬）
-      magazine: 医科の保険・診療報酬マガジン（メンバーシップ特典）
+      magazine: 医科の保険・診療報酬マガジン
       label: 病院の算定（薬）
-      auto_publish:   # メンバーシップのプラン限定の特典。試し読みは「この記事について」だけ（2026-12-04 本人）
+      auto_publish:   # 無料で一般公開し、マガジンに追加する（2026-12-27 本人。前は管理者向けプラン限定）
         enabled: true
-        plan: 管理者向けプラン   # note のプラン名（2026-12-11 本人: 旧マスタープラン → 管理者向けプラン。名前を変えたらここも直す）
-        magazine: 医科の保険・診療報酬マガジン
-        free_area: opening
+        magazine: 医科の保険・診療報酬マガジン   # note でマガジンの名前を変えたら、ここも直す
       cover_pool: .local/note_covers/hoken-ika/issue/pool/fri
       issue_title: "【病院の算定・薬】{theme}"
       audio_title: "病院の算定・薬：{theme}（AI音声）"
@@ -1124,7 +1133,7 @@ strata_chat:
     announce: true         # 新しく覚えたことを小さい字でチャンネルに出す
   # ルナ（Gemma 4 26B、llama.cpp :8090）に GPU を貸すときの決まり（src/gpu_mode.py）
   luna:
-    idle_minutes: 20           # これだけ話さなければ Strata（しらべ）に戻す
+    idle_minutes: 20           # これだけ話さなければ止めて GPU を空ける（Bot が起動した Strata も同じ。2026-12-24）
     writing_thread: true       # 執筆モードは小説ごとにスレッドを作ってその中で（もとのチャンネルはいつものおしゃべり）
     draw_idle_minutes: 30      # お絵描きモード（ComfyUI）で、ComfyUI が動かず発言もないままこれだけ経てば Gemma に戻す
     guard_before_minutes: 15   # 定時の配信の何分前から貸さないか
@@ -1178,8 +1187,8 @@ backup:
   # 入れないもの（フォルダは中身ごと）
   exclude:
     - 'D:\info-digest\.local\series\_backup'         # 連載の作業前の控え（3GB。週のフォルダは別に入る）
-    - 'D:\info-digest\.local\logs'                   # ログ（Webhook の URL が出ていることがある・要らない）
     - 'D:\info-digest\.local\whisper'                # 文字起こしのモデル（3GB。入れ直せば戻る）
+    - 'D:\info-digest\.local\logs'                   # ログ（Webhook の URL が出ていることがある・要らない）
     - '%LOCALAPPDATA%\Strata\install\third_party'    # Strata のプログラム本体（入れ直せば戻る）
   exclude_names: [__pycache__]
   # %USERPROFILE%\.notebooklm（Google のログイン。パスワード相当）は入れない: PC を直したらログインし直す
@@ -1187,3 +1196,15 @@ backup:
   # 結果を知らせる Discord（失敗はいつも。notify_success: true なら成功も短く）
   webhook_env: DISCORD_WEBHOOK_AI
   notify_success: true
+
+# ==== PC を自動で眠らせる判断（src/pc_sleep.py。タスク「info-digest pc sleep」が10分ごと。2026-12-27 本人） ====
+# いまは「眠らせるところでした」と記録するだけで、眠らせません。記録を見る: .venv\Scripts\python.exe src\pc_sleep.py --summary
+# 起こすほうはラズパイ（server/raspi。時刻はラズパイの ~/.config/raspi-wake.env の WAKE_SCHEDULE）
+pc_sleep:
+  enabled: true
+  idle_minutes: 30        # キーボード・マウス（と Claude Code）が何分動いていなければよいか
+  next_job_minutes: 60    # 次の定時の仕事まで何分以上あればよいか
+  bot_quiet_minutes: 20   # Bot の記録が何分増えていなければ「作業中でない」とみなすか
+  gpu_percent: 10         # GPU の使用率がこれ以上なら眠らせない
+  keep_awake:             # 眠らせない時間（本人が PC を使う時間。25:00 は翌日の 1:00）
+    - {from: "21:00", to: "25:00"}

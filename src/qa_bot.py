@@ -138,6 +138,9 @@ class QABot(discord.Client):
         self.qa_wait: dict[int, str] = {}        # ギモン深堀りのスレッド → 質問（Strata を起動するかの答え待ち）
         self.chat_lock = asyncio.Lock()          # 会話は1件ずつ（Strata は同時に1件しか処理しない）
         self.last_chat = time.monotonic()        # 最後に話した時刻（GPU を借りたまましばらく無ければ Strata に戻す）
+        self.llm_started = False                 # Strata をこの Bot が起動した（使い終わったら止める。2026-12-24）
+        self.llm_used = time.monotonic()         # ギモン深堀りなどで Strata を最後に使った時刻
+        gpu_mode.use_lock().unlink(missing_ok=True)   # 前の Bot が落ちたときの残り
         self.comfy_at = time.time()              # お絵描きモードで ComfyUI が最後に動いていた時刻（idle_loop が1分ごとに見る）
         self.comfy_last = ""                     # そのとき最後に終わっていたジョブの id
         env = ((load_config().get("series") or {}).get("review_channel_env")) or ""
@@ -279,6 +282,7 @@ class QABot(discord.Client):
             await asyncio.to_thread(gpu_mode._run, "llm-mode.ps1", 900)
             if not await self.wait_llm():
                 raise RuntimeError(await asyncio.to_thread(gpu_mode.llm_down_reason))
+            self.llm_started, self.llm_used = True, time.monotonic()
         except Exception as ex:   # noqa: BLE001
             log.error("start llm: %s", traceback.format_exc())
             await msg.channel.send(f"⚠️ Strata を起動できませんでした: {str(ex)[:300]}")
@@ -583,6 +587,16 @@ class QABot(discord.Client):
                 note = await msg.channel.send("-# ⏳ Strata に戻しています（2〜3分）…")
                 await asyncio.to_thread(gpu_mode.to_llm)
                 await note.delete()
+                self.llm_started = True
+            elif await asyncio.to_thread(gpu_mode.current) == "none":   # Strata はふだん止めてある（2026-12-24 本人）
+                note = await msg.channel.send("-# ⏳ Strata を起動しています（2〜3分）…")
+                try:
+                    await asyncio.to_thread(gpu_mode.to_llm)
+                    if not await self.wait_llm():
+                        raise RuntimeError(await asyncio.to_thread(gpu_mode.llm_down_reason))
+                finally:
+                    await note.delete()
+                self.llm_started = True
             return True
         except Exception as ex:   # noqa: BLE001
             log.error("gpu: %s", traceback.format_exc())
@@ -667,7 +681,7 @@ class QABot(discord.Client):
             async with msg.channel.typing():
                 st = await asyncio.to_thread(strata_chat.start_writing, request, ccfg)
         except Exception:
-            await asyncio.to_thread(gpu_mode.to_llm)
+            await asyncio.to_thread(gpu_mode.release, True)
             raise
         finally:
             await note.delete()
@@ -1013,8 +1027,9 @@ class QABot(discord.Client):
         await msg.channel.send("-# 🎨 描き終わったよ。お絵描きモードのままにしておくね（!gemma で戻る）")
 
     async def idle_loop(self) -> None:
-        """GPU を Gemma に貸したまま一定時間（20分）話さなければ、Strata に戻す（ルナは話しているあいだ Gemma のまま）。
-        お絵描きモード（ComfyUI）は、ComfyUI が動かず発言もないまま30分で Gemma に戻す（そこから20分で Strata）。
+        """GPU を Gemma に貸したまま一定時間（20分）話さなければ、全部止めて GPU を空ける（ルナは話しているあいだ Gemma のまま）。
+        この Bot が起動した Strata も、同じ時間使わなければ止める（2026-12-24 本人。それまでは Strata に戻していた）。
+        お絵描きモード（ComfyUI）は、ComfyUI が動かず発言もないまま30分で Gemma に戻す（そこから20分で止める）。
         定時の配信の時間帯に入ったら（始まる15分前から）、話・お絵描きの途中でも Strata に戻す。"""
         await self.wait_until_ready()
         while True:
@@ -1039,7 +1054,7 @@ class QABot(discord.Client):
                         if not ch:
                             if why or quiet > int(lcfg.get("draw_idle_minutes", 30)) * 60:
                                 strata_chat.save_draw_session("luna", {"active": False})
-                                await asyncio.to_thread(gpu_mode.to_llm)
+                                await asyncio.to_thread(*((gpu_mode.to_llm,) if why else (gpu_mode.release, True)))
                         elif why:
                             await self.end_draw(luna, ch, f"{why}なので、お絵描きモードを終えたよ", to="llm")
                         elif gpu_mode.current() != "comfy":
@@ -1062,16 +1077,24 @@ class QABot(discord.Client):
                 elif st.get("active") and time.time() - st.get("last", 0) > idle and not self.chat_lock.locked():
                     ch = self.luna_writing_channel()
                     async with self.chat_lock:
-                        if ch:   # Gemma のまま（さらに話さなければ、下の分で裏で Strata に戻る）
+                        if ch:   # Gemma のまま（さらに話さなければ、下の分で裏で止まる）
                             await self.end_writing(strata_chat.personas(ccfg)["luna"], ch)
                             await ch.send(f"-# 💤 {idle // 60}分お話がなかったので、執筆モードを終えたよ")
                         else:
                             strata_chat.end_writing("luna")
-                            await asyncio.to_thread(gpu_mode.to_llm)
+                            await asyncio.to_thread(gpu_mode.release, True)
                 elif gpu_mode.held_by_bot() and time.monotonic() - self.last_chat > idle and not self.chat_lock.locked():
                     async with self.chat_lock:
-                        await asyncio.to_thread(gpu_mode.to_llm)
-                    log.info("idle: GPU を Strata に戻しました")
+                        await asyncio.to_thread(gpu_mode.release, True)
+                    log.info("idle: Gemma を止めて GPU を空けました")
+                elif (self.llm_started and not why and not self.chat_lock.locked() and self.queue.empty()
+                      and not gpu_mode.use_lock().exists()
+                      and time.monotonic() - max(self.last_chat, self.llm_used) > idle):
+                    async with self.chat_lock:
+                        self.llm_started = False
+                        if await asyncio.to_thread(gpu_mode.current) == "llm":
+                            await asyncio.to_thread(gpu_mode.release)
+                            log.info("idle: Strata を止めました（次の配信が近ければ残します）")
             except Exception:   # noqa: BLE001
                 log.error("idle: %s", traceback.format_exc())
 
@@ -1177,6 +1200,7 @@ class QABot(discord.Client):
             text, thread = await self.queue.get()
             qid = now_id()
             try:
+                gpu_mode.use_lock().write_text(dt.datetime.now().isoformat(), encoding="utf-8")
                 writing = strata_chat.writing_state("luna").get("active")
                 drawing = strata_chat.draw_session("luna").get("active")
                 if gpu_mode.held_by_bot() or writing or drawing:   # ギモン深堀りは Strata を使う。ルナに貸していたら返してもらう
@@ -1199,6 +1223,9 @@ class QABot(discord.Client):
             except Exception as ex:   # noqa: BLE001
                 log.error("failed %s: %s", qid, traceback.format_exc())
                 await thread.send(f"⚠️ 調べられませんでした: {str(ex)[:300]}\n-# このスレッドに「やり直し」と書けば、もう一度調べます")
+            finally:
+                gpu_mode.use_lock().unlink(missing_ok=True)
+                self.llm_started, self.llm_used = True, time.monotonic()   # しばらく使わなければ idle_loop が止める
 
     async def handle(self, qid: str, text: str, thread) -> None:
         res = await asyncio.to_thread(qa_deep.answer, text, self.cfg, qid=qid)

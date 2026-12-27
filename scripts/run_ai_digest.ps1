@@ -45,7 +45,7 @@ Set-Content $lock "$Section $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 # Same when ComfyUI was switched on by hand (comfy-mode.flag): a forgotten comfy-mode left the morning digests
 # waiting for Strata until -WaitMinutes ran out (2026-10-29). An image in progress is stopped.
 if ((Test-Path 'D:\Strata\luna-mode.flag') -or (Test-Path 'D:\Strata\comfy-mode.flag')) {
-    Log 'GPU is lent to Luna / ComfyUI: switching back to Strata'
+    Log 'Strata is off (or the GPU is lent to Luna / ComfyUI): starting Strata'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Strata\scripts\llm-mode.ps1' | Out-Null
 }
 # The note drafts (07:00) run after the morning digests: note_weekly reads the week's onco (Saturday's episode),
@@ -79,6 +79,10 @@ $env:PYTHONUNBUFFERED = '1'    # write progress to the log as it happens (not al
 $extra = @(); if ($Phase) { $extra = @('--phase', $Phase) }
 & $python "src\$Module.py" $Section @extra 2>&1 | ForEach-Object { "$_" } | Add-Content $log -Encoding UTF8
 $code = $LASTEXITCODE
-Remove-Item $lock -ErrorAction SilentlyContinue
 Log "exit code $code"
+# Strata runs only while it is needed (2026-12-24). idle-mode.ps1 leaves it up when another digest is running or
+# starts within the hour. Our own lock stays until then, so the bot does not switch the GPU at the same time.
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'D:\Strata\scripts\idle-mode.ps1' -Own $lock |
+    Where-Object { $_ -match 'stays up|Nothing is loaded' } | ForEach-Object { Log $_ }
+Remove-Item $lock -ErrorAction SilentlyContinue
 exit $code

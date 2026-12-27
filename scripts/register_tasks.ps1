@@ -61,3 +61,7 @@ Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section 
 # ---- backup for when the PC breaks (2026-12-12): password-protected .7z to the external SSD (F) and Google Drive (H) ----
 # Wednesday 10:00: the user is at work, no GPU, no Strata. Settings: config.yaml backup; password: .env BACKUP_PASSWORD
 Add 'info-digest backup' (New-PsAction 'D:\info-digest\scripts\run_backup.ps1' '') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At '10:00') (New-TimeSpan -Hours 2)
+
+# ---- may the PC go to sleep? every 10 minutes, record only (2026-12-27; src\pc_sleep.py, config.yaml pc_sleep) ----
+# pythonw.exe: no window, so nothing flashes on the screen
+Add 'info-digest pc sleep' (New-ScheduledTaskAction -Execute 'D:\info-digest\.venv\Scripts\pythonw.exe' -Argument '"D:\info-digest\src\pc_sleep.py"' -WorkingDirectory 'D:\info-digest') (New-ScheduledTaskTrigger -Once -At '00:05' -RepetitionInterval (New-TimeSpan -Minutes 10)) (New-TimeSpan -Minutes 5)
