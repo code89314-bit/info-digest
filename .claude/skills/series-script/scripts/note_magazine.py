@@ -36,17 +36,17 @@ def main() -> None:
         page.wait_for_timeout(4000)
         dlg = page.locator("[role=dialog]:visible")          # the crop dialog after choosing the image
         scope = dlg.last if dlg.count() else page            # (a hidden 保存 elsewhere on the page can come first)
-        for name in ["保存", "完了", "適用", "決定"]:
+        for name in ["この画像を使う", "保存", "完了", "適用", "決定"]:
             b = scope.get_by_role("button", name=name, exact=True)
             if b.count() and b.first.is_visible():
                 b.first.click()
                 page.wait_for_timeout(3000)
                 break
-        page.locator("input#name").fill(a.title)
+        page.locator("input#name, input[type=text]").first.fill(a.title)   # note dropped the fixed id in 2026-12
         page.locator("textarea").first.fill(a.desc)
         cb = page.locator("input[type=checkbox]").first      # 公開設定: checked = public
         if cb.is_checked():
-            page.get_by_text("公開", exact=True).last.click()
+            cb.click()   # a switch laid over its label since 2026-12
             page.wait_for_timeout(800)
         print("public:", cb.is_checked())
         page.screenshot(path=str(out / "magazine-form.png"), full_page=True)
