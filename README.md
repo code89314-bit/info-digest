@@ -49,7 +49,7 @@ GPU は1枚なので、使うものを切り替えます（`D:\Strata\scripts\`�
 | 空き（ふだん） | なし（GPU もメモリも空ける） | `idle-mode.ps1`。定時の配信のあと・Bot を20分使わないときに自動で実行 |
 | LLM | Strata（Qwen3.6） | `llm-mode.ps1`（2〜3分）。定時の配信と Bot が必要なときに自動で実行。持参薬アプリを使うときは手で |
 | ルナ | llama.cpp（Gemma 4 26B heretic） | Bot がルナを選ぶと `luna-mode.ps1` を自動で実行 |
-| ComfyUI | Docker の comfyui コンテナ | `comfy-mode.ps1` |
+| ComfyUI | Docker の comfyui コンテナ | `comfy-mode.ps1`。デスクトップの「ComfyUI 起動」ボタンでも（`scripts/comfy_button.py`。作るのは `.venv\Scripts\python.exe scripts\comfy_button.py --install`。ANIMA Helper が動いていること） |
 
 朝の定期実行は、ルナや ComfyUI に GPU を貸していても自動で Strata に切り替えてから動き、終わったら止めます（次の配信まで60分以内なら止めずに待ちます）。
 
