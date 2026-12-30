@@ -27,6 +27,9 @@
 - **定時の配信**（Windows のタスク「info-digest …」）: 学習 4:00（NotebookLM の作業だけ先に。Discord への投稿は 5:50、`learn.post_at`）、AI ダイジェスト 5:30/5:35、がん薬物療法ニュース 6:00、朝のニュース＋横浜線沿線の欄（`src/local_events.py`）は 3:00 に作り置き（`-Phase prepare`、投稿しない）→ 6:40 に株式の欄（`src/market.py`、米国株の終値がそろってから）を足して投稿（`-Phase post`。作り置きが無ければいつもどおり作る）、週の連載の台本（14:00、`scripts/run_series.ps1`）、note 下書き（水 8:00・土 7:00。保険の号は 2026-12-02 から月・水・金の 8:00：月=病院の医科・水=保険と公費のギモン・金=病院の薬の算定、`note_hoken.editions`。2026-12-04 から作ったら自動で公開（`note_hoken.auto_publish`）: 3つとも無料で一般公開し、医科の保険・診療報酬マガジンに追加（水曜も 2026-12-27 から）。2026-12-27 本人: note のメンバーシップは使わない）、ギモン深堀りの音声は 8:00 から（`qa_bot.audio_reserve`）、note 毎日の記事（6:00 の回のあとに自動で公開、`src/note_daily.py`。2026-11-13 に本人が自動公開を決定。土曜は週刊号に任せて作らない）など。
 - **PC の見守り**（朝のニュースの最後の欄、`src/pc_health.py`、`news.pc_health`。2026-12-15 本人）: BIOS の新しい版（ASUS の API）・CPU のマイクロコード（0x12B 以降か）・Intel の CPU の不具合のニュース・GPU（見えているか・ダミープラグ・電力の上限 200 W）・WHEA の件数。
   経緯: GPU が PCIe ごと外れる不具合。HDMI（マザーボード側）の切り替えがきっかけで、BIOS を 1601 → 1846 に更新・PCIe Gen4 固定・GPU にダミープラグで対策した。
+- **GPU が外れたら自動で再起動**（2026-12-27 本人、`src/gpu_watch.py`、`gpu_watch`）: タスク「info-digest gpu watch」が5分ごとに確かめ、本人も定時の仕事も PC を使っていないときに再起動して Discord に知らせる（21:00〜25:00 は知らせるだけ）。
+  外れたあとの「シャットダウン」は途中で固まる（4回中4回）ので、手でも「再起動」を選ぶ。戻らなければくり返さない。
+  HWiNFO の電圧の記録（`.local\gpu_repair\hwinfo\`。外れる直前の電圧を見るため）が止まっていたら、止まるたびに1回だけ Discord の2か所に知らせる（2026-12-30 本人、`gpu_watch.recording`）。記録の開始は本人が手で押す（無料版は自動で始められない）。
 - **Discord Bot**（タスク「info-digest qa bot」、`scripts/run_qa_bot.ps1` のループで落ちても60秒で再起動）: `src/qa_bot.py`
   - ギモン深堀り（`src/qa_deep.py`）: 疑問 → NotebookLM で一次資料を調べて note の下書き。
     Strata が止まっていたら、理由（`gpu_mode.llm_down_reason`。例「ComfyUI が起動していますが、生成はしていません」）を出して、起動するか「はい／いいえ」で聞く（2026-11-26 本人）。
@@ -34,6 +37,8 @@
   - ルナ（専用チャンネル）: 会話・小説は Gemma、絵は ComfyUI。
   - NotebookLM に音声を断られたら（RateLimit）: ギモン深堀りも定時の番組（ニュース・学習・AI ダイジェスト。`podcast_nlm.run`）も、待ちの列に入れて Bot が1時間おきにやり直し、最初に断られてから6時間で諦める（`qa_bot.rate_limit_retry_minutes`・`rate_limit_give_up_hours`。定時の番組の列は `<state>/audio_stock.json`。2026-11-28 本人）。
   - Bot のコードを変えたら、`qa_bot.py` の python を止めれば60秒後に新しいコードで立ち上がる。
+- **携帯から Claude Code**（2026-12-27 本人）: タスク「info-digest claude remote」（`scripts/run_remote.ps1`、サインイン時）が `claude remote-control` をこのフォルダで待たせておく。
+  携帯の Claude アプリの Code から会話を始める。隠し窓で動き、止まったら60秒後に立ち上げ直す。記録は `.local\logs\claude_remote.log`。
 - **ローカル LLM**: Strata（`D:\Strata`、プリセット「Qwen36 32K」、Qwen3.6-35B-A3B UD-Q4_K_XL、:8080、Tailscale で外からも）。
   ルナのときだけ Gemma 4 26B heretic（llama.cpp :8090、`D:\Strata\scripts\luna-mode.ps1`）。同時には動かない（VRAM）。
   - **Strata は常駐させない**（2026-12-24 本人。朝のまとめ以外ではほとんど使わず、Gemma のほうをよく使うため）。定時の配信と Bot が必要なときに `llm-mode.ps1` で起動し、

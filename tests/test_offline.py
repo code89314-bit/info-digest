@@ -1814,3 +1814,52 @@ assert pc_sleep.bot_children(PSP + [{"pid": 4, "ppid": 2, "name": "cmd.exe", "cm
 assert pc_sleep.summary([{"at": "2026-12-27T10:00:00", "sleep": False, "why": ["x"]}, {"at": "2026-12-27T10:10:00", "sleep": True, "why": []},
                          {"at": "2026-12-27T10:20:00", "sleep": True, "why": []}]) == ["12/27 10:00 起きたまま: x", "12/27 10:10 眠らせるところ"]
 print("✅ pc sleep")
+
+# ---------- gpu_watch：GPU が外れたら、空いたときに再起動 ----------
+import gpu_watch  # noqa: E402
+
+GWN = dt.datetime(2026, 12, 27, 14, 20)
+GWB = dt.datetime(2026, 12, 27, 8, 7)
+GWC = {"max_per_day": 3}
+assert gpu_watch.decide({}, True, [], GWN, GWB, GWC)[0] == "none"
+# 使用中は知らせるだけ（1回だけ）→ 空いたら再起動
+act, text, gws = gpu_watch.decide({}, False, ["0分前に操作"], GWN, GWB, GWC)
+assert act == "notify" and "0分前に操作" in text and "再起動" in text
+assert gpu_watch.decide(gws, False, ["0分前に操作"], GWN, GWB, GWC)[0] == "none"
+act, text, gws = gpu_watch.decide(gws, False, [], GWN, GWB, GWC)
+assert act == "restart" and gws["restarted_at"] and len(gws["history"]) == 1
+# 予告のあいだは待つ。戻れば知らせて、回数だけ残す
+assert gpu_watch.decide(gws, False, [], GWN + dt.timedelta(minutes=5), GWB, GWC)[0] == "none"
+act, text, back = gpu_watch.decide(gws, True, [], GWN + dt.timedelta(minutes=5), GWN + dt.timedelta(minutes=3), GWC)
+assert act == "notify" and "戻りました" in text and back == {"history": gws["history"]}
+assert gpu_watch.decide(gws, True, [], GWN, GWB, {"recovered_note": "記録を始め直す"})[1].endswith("\n記録を始め直す")
+# 再起動しても戻らない・取り消された → 1回知らせて、もう再起動しない
+for boot, word in ((GWN + dt.timedelta(minutes=3), "戻りません"), (GWB, "取り消された")):
+    act, text, gave = gpu_watch.decide(gws, False, [], GWN + dt.timedelta(minutes=20), boot, GWC)
+    assert act == "notify" and word in text
+    assert gpu_watch.decide(gave, False, [], GWN + dt.timedelta(hours=9), boot, GWC)[0] == "none"
+# 24時間の上限。古い回は数えない
+hist = [(GWN - dt.timedelta(hours=h)).isoformat(timespec="seconds") for h in (30, 20, 10, 2)]
+assert gpu_watch.decide({"history": hist}, False, [], GWN, GWB, GWC)[0] == "notify"
+assert gpu_watch.decide({"history": hist[:3]}, False, [], GWN, GWB, GWC)[0] == "restart"
+# 電圧の記録（HWiNFO）が止まったら1回だけ知らせる
+import tempfile as _gwt  # noqa: E402
+with _gwt.TemporaryDirectory() as _d:
+    _p = gpu_watch.Path(_d)
+    assert gpu_watch.last_record(_p) is None
+    (_p / "gpu-1.csv").write_bytes(b"Date,Time,+12V [V]\r\n28.12.2026,23:30:2.226,12.096\r\nDate,Time,+12V [V]\r\n")
+    (_p / "gpu-2.csv").write_bytes(b"Date,Time,+12V [V]\r\n27.12.2026,9:05:1.000,12.096\r\n")
+    assert gpu_watch.last_record(_p) == dt.datetime(2026, 12, 28, 23, 30, 2)
+RN, RB, RC = dt.datetime(2026, 12, 30, 12, 0), dt.datetime(2026, 12, 30, 8, 0), {"stale_minutes": 10, "how_to": "押す"}
+old = RN - dt.timedelta(hours=2)
+assert gpu_watch.decide_recording({"told": True}, RN - dt.timedelta(minutes=1), RN, RB, RC) == ("", {})   # 動いている
+assert gpu_watch.decide_recording({}, old, RN, RN - dt.timedelta(minutes=5), RC) == ("", {})   # 起動した直後は待つ
+text, rs = gpu_watch.decide_recording({}, old, RN, RB, RC)
+assert not text and rs["since"]
+text, rs = gpu_watch.decide_recording(rs, old, RN + dt.timedelta(minutes=5), RB, RC)
+assert "12-30 10:00" in text and text.endswith("押す") and rs["told"]
+assert gpu_watch.decide_recording(rs, old, RN + dt.timedelta(hours=1), RB, RC)[0] == ""   # くり返さない
+# つけっぱなしの待ち受け・見張りは「仕事中」に数えない
+assert pc_sleep.reasons({**PSI, "tasks": [{"name": f"info-digest {n}", "running": True, "next": "2026-12-27T10:05:00"}
+                                          for n in ("claude remote", "gpu watch")]}, PSC, PSN) == []
+print("✅ gpu watch")

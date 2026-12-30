@@ -824,6 +824,9 @@ series:
     #   G-CSF 製剤を使わずに減量やストップアンドゴーで対応するのはなぜか、減量した場合のエビデンスは確立しているのか。
     #   柱5（2026-12-14 本人）: 転移巣を切除できる場合など、大腸がんならではの治療。芯は治療ストラテジーとレジメン選択。詳しくは brief
     - {type: structure, title: 大腸がん, notebook: colorectal, episodes: 12, brief: colorectal.md}
+    # 第6弾（2026-12-29 本人）: 薬のドキュメンタリー。主役は広い適応。がん種×場面ごとに「ほかの免疫チェックポイント阻害薬は何がいて、
+    #   どこで特徴的に使うか」を整理し、このあと横に広げる入口にする。もう1つの柱は irAE。全10回は見込みで、prep の構成表で決め直す。詳しくは brief
+    - {type: drug, title: ペムブロリズマブ, episodes: 10, brief: pembrolizumab.md}
   # あとでやる（2026-11-25 本人: EGFR を続けず、別の題材を挟んでから。必ずどこかでやる）。
   # 作る順に入れるときは weeks（ストック）の下に移す（weeks に置くと、前のシリーズが終わり次第、自動で準備が始まる）。
   #   （血管新生阻害薬のラムシルマブ・アフリベルセプト ベータは、2026-12-08 本人の決定で第5弾 大腸がんに入れた）
@@ -1208,3 +1211,26 @@ pc_sleep:
   gpu_percent: 10         # GPU の使用率がこれ以上なら眠らせない
   keep_awake:             # 眠らせない時間（本人が PC を使う時間。25:00 は翌日の 1:00）
     - {from: "21:00", to: "25:00"}
+
+# ==== GPU が外れたら自動で再起動（src/gpu_watch.py。タスク「info-digest gpu watch」が5分ごと。2026-12-27 本人） ====
+# いまの判断を見るだけ: .venv\Scripts\python.exe src\gpu_watch.py --print   記録: .local\logs\gpu_watch.log
+gpu_watch:
+  enabled: true           # false にすると何もしない
+  checks: 3               # 続けて何回 GPU が答えなければ「外れた」とみなすか
+  check_wait_seconds: 40  # 確かめ直すまでの秒数
+  idle_minutes: 30        # キーボード・マウス（と Claude Code）が何分動いていなければ再起動してよいか
+  next_job_minutes: 15    # 次の定時の仕事まで何分以上あればよいか
+  bot_quiet_minutes: 20   # Bot の記録が何分増えていなければ「作業中でない」とみなすか
+  keep_awake:             # 自動で再起動しない時間（本人が PC を使う時間。25:00 は翌日の 1:00）。知らせるだけ
+    - {from: "21:00", to: "25:00"}
+  warn_seconds: 120       # 再起動の予告の秒数。このあいだに PC で shutdown /a と打てば取り消せる
+  max_per_day: 3          # 24時間に再起動する回数の上限
+  webhook_env: DISCORD_WEBHOOK_AI   # 知らせる Discord
+  recording:              # HWiNFO の電圧の記録が止まっていたら知らせる（2026-12-30。止まるたびに1回だけ）
+    enabled: true         # 記録をやめるときは false にする
+    dir: .local/gpu_repair/hwinfo   # 記録の CSV を置くフォルダ
+    stale_minutes: 10     # 最後の行から何分たったら「止まった」とみなすか（PC の起動からこの分数も待つ）
+    also_channel_env: DISCORD_PC_CHANNEL_ID   # このチャンネルにも Bot が同じお知らせを出す（ID は .env。要らなければ空に）
+    how_to: HWiNFO を開き、センサーの画面の下の「紙に緑の＋」（Logging start）を押して、新しいファイル名で保存してください。
+  # GPU が戻ったお知らせに足す1行（電圧の記録は再起動で止まるため。記録をやめたら削除）
+  recovered_note: 📈 HWiNFO の記録を始め直してください（紙に緑の「＋」のボタン。ファイル名は新しく）

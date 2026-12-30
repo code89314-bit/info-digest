@@ -22,7 +22,8 @@ from common import ROOT, STATE_DIR, load_config, load_state
 
 LOG = ROOT / ".local" / "logs" / "pc_sleep.jsonl"
 SELF_TASK = "info-digest pc sleep"
-SKIP_TASKS = {SELF_TASK, "info-digest qa bot"}   # 自分と、つけっぱなしの Bot は「動いている仕事」に数えない
+# 自分と、つけっぱなしのもの（Bot・携帯からの Claude Code の待ち受け）・見張りは「動いている仕事」に数えない
+SKIP_TASKS = {SELF_TASK, "info-digest qa bot", "info-digest claude remote", "info-digest gpu watch"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 PS = r"""
