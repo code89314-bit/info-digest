@@ -2,7 +2,7 @@
 
 NotebookLM の音声は台本どおりとは限らない（数字や試験名の取り違え・言い回しの変化・同じ文の繰り返し）。
 流れ（src/series_audio.py が音声のすぐあとに呼ぶ。config.yaml の series.audio_check）:
-  1. Whisper large-v3（CPU だけ。15分の音声で6〜7分）→ <週>/ep<n>-transcript.txt（時刻つき）
+  1. Whisper large-v3（GPU が空いていれば GPU、だめなら CPU。CPU だと15分の音声で6〜7分。series.audio_check_gpu）→ <週>/ep<n>-transcript.txt（時刻つき）
   2. Claude（道具なし・渡した文だけを読む）が、台本・事実カードと照らす → <週>/ep<n>-audio-check.md
   3. 指摘した場所だけをもう一度聞き直し、Claude が指摘を見直す（文字起こしの聞き落としを、音声の間違いと取り違えないため）
   4. Discord（マガジンチェックのチャンネル）に、指摘のまとめと全文のファイルを貼る
@@ -67,6 +67,21 @@ def transcript_text(rows: list[dict]) -> str:
     return "\n".join(f"{mmss(r['start'])} {r['text']}" for r in rows)
 
 
+GPU_FREE_MB = 6000   # これだけ空いていなければ GPU を使わない（Strata・ComfyUI・Gemma の邪魔をしない）
+
+
+def gpu_ok() -> bool:
+    """文字起こしに GPU を使ってよいか（series.audio_check_gpu: true で、GPU が見えていて空きがある）。"""
+    if not (common.load_config().get("series") or {}).get("audio_check_gpu", False):
+        return False
+    try:
+        p = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=20)
+        return p.returncode == 0 and int(p.stdout.split()[0]) >= GPU_FREE_MB
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):   # GPU が外れているときなど
+        return False
+
+
 def transcribe(audio: Path, spans: list[tuple[float, float]] | None = None, minutes: float = 60) -> list[dict]:
     py, model = HOME / "venv" / "Scripts" / "python.exe", HOME / "large-v3"
     if not py.exists() or not (model / "model.bin").exists():
@@ -75,9 +90,20 @@ def transcribe(audio: Path, spans: list[tuple[float, float]] | None = None, minu
         wav, out = Path(tmp) / "a.wav", Path(tmp) / "a.json"
         subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-v", "error", "-y", "-i", str(audio), "-ar", "16000", "-ac", "1",
                         "-c:a", "pcm_s16le", str(wav)], check=True, capture_output=True, timeout=300)
-        p = subprocess.run([str(py), "-X", "utf8", str(WORKER), str(wav), str(model), str(out),
-                            *(f"{a:.1f}-{b:.1f}" for a, b in spans or [])], capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=minutes * 60)
+        cmd = [str(py), "-X", "utf8", str(WORKER), str(wav), str(model), str(out), *(f"{a:.1f}-{b:.1f}" for a, b in spans or [])]
+        opt = {"capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace"}
+        p = None
+        if gpu_ok():
+            try:
+                p = subprocess.run(cmd, timeout=600, env={**os.environ, "WHISPER_DEVICE": "cuda"}, **opt)
+            except subprocess.TimeoutExpired:   # GPU が途中で外れると、返ってこないことがある
+                pass
+            if p is None or p.returncode or not out.exists():
+                print("GPU で文字起こしできないので、CPU でやり直す", flush=True)
+                out.unlink(missing_ok=True)
+                p = None
+        if p is None:
+            p = subprocess.run(cmd, timeout=minutes * 60, env={**os.environ, "WHISPER_DEVICE": "cpu"}, **opt)
         if p.returncode or not out.exists():
             raise RuntimeError("文字起こしに失敗: " + ((p.stderr or "").strip().splitlines() or [f"exit {p.returncode}"])[-1][:200])
         rows = json.loads(out.read_text(encoding="utf-8"))
@@ -149,11 +175,20 @@ def recheck(prompt: str, got: dict, audio: Path) -> dict:
                       "残す指摘は time と heard を1回目の文字起こしのまま変えず、summary も見直した後の内容で書き直して、全部を返してください。")
 
 
-def build_prompt(d: Path, n: int, rows: list[dict]) -> str:
+def script_for(d: Path, n: int, audio: Path) -> str:
+    """その音声を作った台本。2人用（-2p）の音声なら 2人用の台本、音声用に直した台本（-script-audio）があればそれ。"""
+    for name in ([f"ep{n}-script-2p.md"] if audio.stem.endswith("-2p") else []) + [f"ep{n}-script-audio.md"]:
+        f = d / name
+        if f.exists() and f.stat().st_mtime <= audio.stat().st_mtime:
+            return name
+    return f"ep{n}-script.md"
+
+
+def build_prompt(d: Path, n: int, rows: list[dict], script: str = "") -> str:
     def read(name: str) -> str:
         f = d / name
         return f.read_text(encoding="utf-8") if f.exists() else "（なし）"
-    parts = [("台本", read(f"ep{n}-script.md")), ("事実カード", read(f"ep{n}-facts.md")),
+    parts = [("台本", read(script or f"ep{n}-script.md")), ("事実カード", read(f"ep{n}-facts.md")),
              ("その回の注文", read(f"ep{n}-audio-note.txt")), ("音声の文字起こし", transcript_text(rows))]
     return "\n\n".join(f"===== {k} =====\n{v}" for k, v in parts) + "\n\n===== ここまで =====\n音声を台本・事実カードと照らして、指摘を返してください。"
 
@@ -193,8 +228,9 @@ def message(n: int, title: str, minutes: float, got: dict) -> str:
 
 def check(d: Path, n: int, audio: Path | None = None, reuse: bool = False) -> tuple[Path, dict, float]:
     """文字起こし → 照合 → <週>/ep<n>-audio-check.md。戻り値は（ファイル, 結果, 音声の分）。"""
+    import series_note
     import series_review
-    audio = audio or d / "audio" / f"ep{n}-nlm.mp3"
+    audio = audio or series_note.audio_of(d, n) or d / "audio" / f"ep{n}-nlm.mp3"   # 記事に載せる音声と同じもの
     if not audio.exists():
         raise RuntimeError(f"音声がありません: {audio.name}")
     raw = d / "audio" / f"ep{n}-transcript.json"
@@ -204,7 +240,9 @@ def check(d: Path, n: int, audio: Path | None = None, reuse: bool = False) -> tu
         rows = transcribe(audio)
         raw.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     (d / f"ep{n}-transcript.txt").write_text(transcript_text(rows) + "\n", encoding="utf-8")
-    prompt = build_prompt(d, n, rows)
+    script = script_for(d, n, audio)
+    print(f"音声: {audio.name} / 台本: {script}", flush=True)
+    prompt = build_prompt(d, n, rows, script)
     got = ask_claude(prompt)
     got["findings"] = verify(got["findings"], rows)
     try:

@@ -332,7 +332,21 @@ class Notebook:
         if prev is not None:
             prev.unlink(missing_ok=True)
             out_path.replace(prev)
-        _cli(pod, ["download", "audio", str(out_path), "-a", art, "-n", self.nb], parse_json=False, timeout=900)
+        # ダウンロードは Google 側の一時的な HTTP エラーで落ちることがある（2026-12-18 大腸がん第3回）。
+        # 間をおいて取り直す。それでもだめなら、ノートを消さずに残す（消すと、できた音声も枠も無駄になる）。
+        for i, wait in enumerate([0, 60, 180, 300]):
+            if wait:
+                print(f"音声のダウンロードに失敗しました。{wait // 60}分後に取り直します（{i}/3）", flush=True)
+                time.sleep(wait)
+            try:
+                _cli(pod, ["download", "audio", str(out_path), "-a", art, "-n", self.nb], parse_json=False, timeout=900)
+                break
+            except PodcastError as ex:
+                if i == 3:
+                    self.keep = True
+                    if prev is not None and not out_path.exists():
+                        prev.replace(out_path)
+                    raise PodcastError(f"{ex}（ノート {self.nb} は消さずに残しました。音声 {art}）") from ex
         if not out_path.exists():
             if prev is not None:
                 prev.replace(out_path)

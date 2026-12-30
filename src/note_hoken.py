@@ -1,5 +1,5 @@
 """note 水曜号「保険と公費のギモン」の下書きを作り、auto_publish なら公開する（2026-12-04 本人が自動公開を決定。
-水曜号は無料、月曜号・金曜号はマスタープラン限定＋医科の保険・診療報酬マガジン、試し読みは「この記事について」だけ）。
+2026-12-27 からメンバーシップは使わず、3つの号とも無料。月曜号・金曜号は医科の保険・診療報酬マガジンに追加）。
 
 素材: 厚労省などの行政資料の一覧ページ（疑義解釈・通知・事務連絡）と新着 RSS（config の note_hoken.pages / feeds）。
       質問サイト（しろぼんねっと）のよくある質問は、利用規約を確認できたら note_hoken.questions で有効にする。
@@ -13,7 +13,7 @@
         python src/note_hoken.py --dry-run --audio   dry-run でも音声を作る（NotebookLM の音声の1日上限を1つ使う）
         python src/note_hoken.py --edition fri ...   号を指定する（無ければ今日の曜日の号。どれでもなければ水曜号）
 
-月曜号・金曜号（2026-12-02 本人が決定。マガジンは「医科の保険・診療報酬マガジン」＝メンバーシップ特典、config の magazine）: config の note_hoken.editions。病院だけ・医科だけ。
+月曜号・金曜号（2026-12-02 本人が決定。マガジンは「医科の保険・診療報酬マガジン」、config の magazine）: config の note_hoken.editions。病院だけ・医科だけ。
   月曜 = 薬以外の医科の診療報酬、金曜 = 病院薬剤師が関わる診療報酬。令和8年度改定の告示・通知・疑義解釈の全体から
   ランダムに資料を引き（shuffle）、3つの号のテーマの履歴を共通にして重ならないようにする。DPC と出来高は分けて書く（extra_rules）。
 """
@@ -606,8 +606,8 @@ def make(cfg: dict, today: dt.date, *, dry_run: bool, with_audio: bool, nb_facto
                 note_line += "\n-# 仕上げが終わっていないので公開しませんでした（直して手で公開してください）"
             elif pub.get("enabled"):
                 try:
-                    got, state = note_publish.publish_draft(url, **publish_args(pub, doc))
-                    note_line = f"note に公開しました（{state}）: {got}"
+                    got, published = note_publish.publish_draft(url, **publish_args(pub, doc))
+                    note_line = f"note に公開しました（{published}）: {got}"
                 except Exception as ex:   # noqa: BLE001  公開できなくても下書きは残っている
                     note_line += f"\n-# 公開できませんでした（手で公開してください）: {str(ex)[:300]}"
         except note_publish.NeedLogin as ex:

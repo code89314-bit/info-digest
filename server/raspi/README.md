@@ -6,6 +6,8 @@ Discord の Bot「目覚まし」に DM で送る。答えるのは Bot を作�
 - `起こして` … PC を起こす(2分待っても起きなければ知らせる)
 - `状態` … PC が起きているか見る
 
+決まった時刻(`WAKE_SCHEDULE`)にも起こす。`WAKE_DRY_RUN=1` のあいだは記録だけ。眠らせる側の判断は PC の `src/pc_sleep.py`(いまは記録だけ)。
+
 ## 入れ直すとき(ラズパイで)
 
 1. このフォルダの `wake_pc.py`・`wake_bot.py`・`set_token.py` を `~/wake/` に、`wake-bot.service` を `~/.config/systemd/user/` に置く。

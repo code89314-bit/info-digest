@@ -34,7 +34,7 @@ X やニュースアプリを見なくても済むように、必要な一次情
  ┌──────────────────────────────────────────────────────────────────────────┐
  │ タスクスケジューラ ─→ scripts/run_ai_digest.ps1 ─→ src/*.py ─→ Discord     │
  │                                         │                                │
- │                                         ├→ Strata :8080（Qwen3.6-35B-A3B）  │ ← いつも動いているLLM
+ │                                         ├→ Strata :8080（Qwen3.6-35B-A3B）  │ ← 使うときだけ動くLLM
  │                                         ├→ NotebookLM（notebooklm-py）       │ ← 一次資料の読み込み・podcast
  │                                         └→ SearXNG :8888（ウェブ検索）       │
  │ Discord Bot（src/qa_bot.py）─→ Strata / llama.cpp :8090（ルナ用 Gemma 4）     │
@@ -46,11 +46,12 @@ GPU は1枚なので、使うものを切り替えます（`D:\Strata\scripts\`�
 
 | モード | 動くもの | 切り替え |
 |---|---|---|
-| LLM（ふだん） | Strata（Qwen3.6） | `llm-mode.ps1`。PC起動時は keepalive が自動で起動 |
+| 空き（ふだん） | なし（GPU もメモリも空ける） | `idle-mode.ps1`。定時の配信のあと・Bot を20分使わないときに自動で実行 |
+| LLM | Strata（Qwen3.6） | `llm-mode.ps1`（2〜3分）。定時の配信と Bot が必要なときに自動で実行。持参薬アプリを使うときは手で |
 | ルナ | llama.cpp（Gemma 4 26B heretic） | Bot がルナを選ぶと `luna-mode.ps1` を自動で実行 |
 | ComfyUI | Docker の comfyui コンテナ | `comfy-mode.ps1` |
 
-朝の定期実行は、ルナや ComfyUI に GPU を貸していても自動で Strata に戻してから動きます。
+朝の定期実行は、ルナや ComfyUI に GPU を貸していても自動で Strata に切り替えてから動き、終わったら止めます（次の配信まで60分以内なら止めずに待ちます）。
 
 ---
 
@@ -246,7 +247,7 @@ Start-ScheduledTask -TaskName 'info-digest news'              # 本番を1回（
 |---|---|
 | 朝のダイジェストが来ない | `.local\logs\<区画>-日付.log`。`llm server still down` なら Strata が止まっている |
 | 持参薬アプリが「サーバにつながりません」 | Strata は動いているのにブラウザだけつながらない → モデル設定の `cors_origins`（3-4 の注記）。確認: `curl -X OPTIONS -H "Origin: https://code89314-bit.github.io" -H "Access-Control-Request-Method: POST" -D - https://<PC名>.<tailnet>.ts.net:8445/v1/chat/completions` に `Access-Control-Allow-Origin` があるか |
-| Strata が止まっている | `strata.cmd launch --status --preset "Qwen36 32K"`。`D:\Strata\comfy-mode.flag` があると keepalive が止まったまま → `llm-mode.ps1` |
+| Strata が止まっている | ふだんは止まっているのが正常（2026-12-24 から）。使うときは `llm-mode.ps1`。状態は `strata.cmd launch --status --preset "Qwen36 32K"`、切り替えの記録は `D:\Strata\mode-switch.log` |
 | しらべの検索ができない | 調べものは NotebookLM。分野が合えば専門ノート（`python src\nlm_notebooks.py list`、ノートのIDは `.local\nlm_notebooks.json`）、合わなければその場のウェブ調査（下の「NotebookLM が使えない」）。使えないときの代わりは SearXNG（`http://127.0.0.1:8888`）。タスク「SearXNG」を実行 |
 | NotebookLM が使えない | `notebooklm auth refresh`。だめなら 3-7 のログインをやり直す |
 | note の下書きが保存されない | Discord に「ログイン切れ」が来ていたら `note_publish.py --login` |

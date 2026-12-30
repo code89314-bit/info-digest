@@ -5,7 +5,9 @@
 #   switched from "Q2_0 32K" on 2026-10-30: about 8x faster since the whole model fits in RAM;
 #   Strata's refusal-direction vector is Flash-Next only, but oncology questions were not refused in tests)
 # - checks every 60 s and starts it again if it is gone
-# - does nothing while D:\Strata\comfy-mode.flag exists (ComfyUI owns the GPU; see comfy-mode.ps1)
+# - does nothing while D:\Strata\comfy-mode.flag exists (Strata is off or ComfyUI owns the GPU)
+# - since 2026-12-24 Strata is not loaded at logon: the flag is set here, and llm-mode.ps1 (called by the scheduled
+#   digests and the Discord bot) starts it when it is needed. idle-mode.ps1 stops it afterwards.
 
 $strata = 'D:\Strata\terminal\current\bin\strata.cmd'
 $preset = 'Qwen36 32K'
@@ -20,6 +22,11 @@ function Test-Ready {
 }
 
 Log 'autostart begin'
+
+# Leave the GPU free at logon, unless a digest that was due is already running and waits for Strata
+$busy = Get-ChildItem 'D:\info-digest\.local\state' -Filter 'llm_busy*.lock' -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) }
+if (-not $busy -and -not (Test-Path $flag)) { Set-Content $flag (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
 
 # Tailscale must be up so the tailnet address can be served (up to 3 minutes)
 for ($i = 0; $i -lt 36; $i++) {

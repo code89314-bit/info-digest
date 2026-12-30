@@ -24,9 +24,12 @@
 - 本人が PC を使わない時間: 平日の 8:30〜12:00・14:00〜19:00（仕事・子どもの世話）。休日は一日じゅう使う可能性がある。
 
 ## 構成（自宅 PC で動く。Windows 11、RTX 4070 Ti SUPER 16GB、RAM 32GB）
-- **定時の配信**（Windows のタスク「info-digest …」）: 学習 4:00（NotebookLM の作業だけ先に。Discord への投稿は 5:50、`learn.post_at`）、AI ダイジェスト 5:30/5:35、がん薬物療法ニュース 6:00、朝のニュース＋横浜線沿線の欄（`src/local_events.py`）は 3:00 に作り置き（`-Phase prepare`、投稿しない）→ 6:40 に株式の欄（`src/market.py`、米国株の終値がそろってから）を足して投稿（`-Phase post`。作り置きが無ければいつもどおり作る）、週の連載の台本（14:00、`scripts/run_series.ps1`）、note 下書き（水 8:00・土 7:00。保険の号は 2026-12-02 から月・水・金の 8:00：月=病院の医科・水=保険と公費のギモン・金=病院の薬の算定、`note_hoken.editions`。2026-12-04 から作ったら自動で公開（`note_hoken.auto_publish`）: 水=無料、月・金=管理者向けプラン（旧マスタープラン）限定＋医科の保険・診療報酬マガジン、試し読みは「この記事について」だけ）、ギモン深堀りの音声は 8:00 から（`qa_bot.audio_reserve`）、note 毎日の記事（6:00 の回のあとに自動で公開、`src/note_daily.py`。2026-11-13 に本人が自動公開を決定。土曜は週刊号に任せて作らない）など。
+- **定時の配信**（Windows のタスク「info-digest …」）: 学習 4:00（NotebookLM の作業だけ先に。Discord への投稿は 5:50、`learn.post_at`）、AI ダイジェスト 5:30/5:35、がん薬物療法ニュース 6:00、朝のニュース＋横浜線沿線の欄（`src/local_events.py`）は 3:00 に作り置き（`-Phase prepare`、投稿しない）→ 6:40 に株式の欄（`src/market.py`、米国株の終値がそろってから）を足して投稿（`-Phase post`。作り置きが無ければいつもどおり作る）、週の連載の台本（14:00、`scripts/run_series.ps1`）、note 下書き（水 8:00・土 7:00。保険の号は 2026-12-02 から月・水・金の 8:00：月=病院の医科・水=保険と公費のギモン・金=病院の薬の算定、`note_hoken.editions`。2026-12-04 から作ったら自動で公開（`note_hoken.auto_publish`）: 3つとも無料で一般公開し、医科の保険・診療報酬マガジンに追加（水曜も 2026-12-27 から）。2026-12-27 本人: note のメンバーシップは使わない）、ギモン深堀りの音声は 8:00 から（`qa_bot.audio_reserve`）、note 毎日の記事（6:00 の回のあとに自動で公開、`src/note_daily.py`。2026-11-13 に本人が自動公開を決定。土曜は週刊号に任せて作らない）など。
 - **PC の見守り**（朝のニュースの最後の欄、`src/pc_health.py`、`news.pc_health`。2026-12-15 本人）: BIOS の新しい版（ASUS の API）・CPU のマイクロコード（0x12B 以降か）・Intel の CPU の不具合のニュース・GPU（見えているか・ダミープラグ・電力の上限 200 W）・WHEA の件数。
   経緯: GPU が PCIe ごと外れる不具合。HDMI（マザーボード側）の切り替えがきっかけで、BIOS を 1601 → 1846 に更新・PCIe Gen4 固定・GPU にダミープラグで対策した。
+- **GPU が外れたら自動で再起動**（2026-12-27 本人、`src/gpu_watch.py`、`gpu_watch`）: タスク「info-digest gpu watch」が5分ごとに確かめ、本人も定時の仕事も PC を使っていないときに再起動して Discord に知らせる（21:00〜25:00 は知らせるだけ）。
+  外れたあとの「シャットダウン」は途中で固まる（4回中4回）ので、手でも「再起動」を選ぶ。戻らなければくり返さない。
+  HWiNFO の電圧の記録（`.local\gpu_repair\hwinfo\`。外れる直前の電圧を見るため）が止まっていたら、止まるたびに1回だけ Discord の2か所に知らせる（2026-12-30 本人、`gpu_watch.recording`）。記録の開始は本人が手で押す（無料版は自動で始められない）。
 - **Discord Bot**（タスク「info-digest qa bot」、`scripts/run_qa_bot.ps1` のループで落ちても60秒で再起動）: `src/qa_bot.py`
   - ギモン深堀り（`src/qa_deep.py`）: 疑問 → NotebookLM で一次資料を調べて note の下書き。
     Strata が止まっていたら、理由（`gpu_mode.llm_down_reason`。例「ComfyUI が起動していますが、生成はしていません」）を出して、起動するか「はい／いいえ」で聞く（2026-11-26 本人）。
@@ -34,8 +37,13 @@
   - ルナ（専用チャンネル）: 会話・小説は Gemma、絵は ComfyUI。
   - NotebookLM に音声を断られたら（RateLimit）: ギモン深堀りも定時の番組（ニュース・学習・AI ダイジェスト。`podcast_nlm.run`）も、待ちの列に入れて Bot が1時間おきにやり直し、最初に断られてから6時間で諦める（`qa_bot.rate_limit_retry_minutes`・`rate_limit_give_up_hours`。定時の番組の列は `<state>/audio_stock.json`。2026-11-28 本人）。
   - Bot のコードを変えたら、`qa_bot.py` の python を止めれば60秒後に新しいコードで立ち上がる。
+- **携帯から Claude Code**（2026-12-27 本人）: タスク「info-digest claude remote」（`scripts/run_remote.ps1`、サインイン時）が `claude remote-control` をこのフォルダで待たせておく。
+  携帯の Claude アプリの Code から会話を始める。隠し窓で動き、止まったら60秒後に立ち上げ直す。記録は `.local\logs\claude_remote.log`。
 - **ローカル LLM**: Strata（`D:\Strata`、プリセット「Qwen36 32K」、Qwen3.6-35B-A3B UD-Q4_K_XL、:8080、Tailscale で外からも）。
   ルナのときだけ Gemma 4 26B heretic（llama.cpp :8090、`D:\Strata\scripts\luna-mode.ps1`）。同時には動かない（VRAM）。
+  - **Strata は常駐させない**（2026-12-24 本人。朝のまとめ以外ではほとんど使わず、Gemma のほうをよく使うため）。定時の配信と Bot が必要なときに `llm-mode.ps1` で起動し、
+    終わったら `idle-mode.ps1` で止める（次の配信まで60分以内・Bot が使用中なら残す）。止まっているあいだは `D:\Strata\comfy-mode.flag` が立つ。Bot は常駐のまま。
+    Strata の Qwen4 への更新は準備だけ済み（`docs/HANDOFF_QWEN4.md`）。
   - 持参薬鑑別アプリ（GitHub Pages）が Strata を呼ぶので、Strata のモデル設定に `cors_origins` が要る（README の手順）。
   - RAM がほぼ満杯。長い処理をバックグラウンドで流すと、Claude Code がメモリ不足で止めることがある。止められたら勝手にやり直さず報告する。
 - **SearXNG**（`D:\searxng`、:8888）: NotebookLM が使えないときのしらべの検索。
@@ -58,6 +66,7 @@
 - 設計は `docs/SERIES_PLAN.md`、題材のリストは `config.yaml` の `series.weeks`（本人が編集）。
 - 台本は Claude Code のスキル **`/series-script`**（`.claude/skills/series-script/`）が書く。`prep`（週の準備）→ `ep 1`〜`ep 6`、または `all`。
   NotebookLM は「資料を調べて出典つきで答える係」だけ。事実は必ず事実カードを通し、Claude の記憶で補わない。
+  台本に「資料に無い」「不明」と書く前に、必ずウェブの公表資料を調べる（2026-12-27 本人。手順は SKILL.md）。
   **音声は NotebookLM の音声概要**（2026-11-23 本人が決定）: 台本と事実カードだけのノートで作る（`scripts/nlm_episode.py`）。2人用の台本なら話者が入れ替わらず、ほぼ台本どおりでアドリブが面白い。音声の枠を1本使う。読み方は `style/nlm_yomi.yaml`。タイトルコール・おことわりは付けない。
 - 1週間＝月〜土の6回（各回約20分≒6,000字、第6回はまとめと目次）。切り口は 構造系／クラス追跡／ドキュメンタリー を週ごとに替える。
 - 話者2人（`reference/persona.md`。2026-11-23 に3人から変更。NotebookLM の2人と1対1にする）: **堀田**（解説、がん専門薬剤師、その回を深掘りしてきた、一人称「僕」）、
@@ -75,14 +84,14 @@
 - 読み上げソフト（Gemini・AivisSpeech・Irodori・MOSS）は比べたが使わない（2026-11-23）。メモは SKILL.md。
 - 読みがなは `{表記|よみ}`、辞書は `style/series_yomi.yaml`（音声に入れる前に外す。読みの記録として残す）。
 - 出力は `.local\series\<週ID>\`（Git に入らない）。**作る（毎日 14:00）と出す（毎日 12:00）は別の予定で、作り置きがたまっていく**（2026-12-03 本人）。
-  - 確かめは Discord の**マガジンチェックのチャンネル**（`series.review_channel_env`、.env の `DISCORD_SERIES_CHANNEL_ID`。Bot が投稿）。出来次第出す: 台本ができたら事実チェックのお願い（事実カードを添付、`src/series_review.py`）→ 音声 → note に出す形（`<週>\note\ep<n>.html`、PC に作り置き）。
+  - 確かめは Discord の**マガジンチェックのチャンネル**（`series.review_channel_env`、.env の `DISCORD_SERIES_CHANNEL_ID`。Bot が投稿）。出来次第出す: 台本ができたら事実チェックのお願い（事実カードを添付、`src/series_review.py`）→ 音声。note に出す形は作り置きしない（公開の日に作る。2026-12-27 本人、`series.stock_note: false`）。
   - 本人が投稿に「OK」と返信した回だけ公開する（`<週>\note\approved.json`。取り消しは「保留」）。OK は本人が付ける（Claude が代わりに付けない）。
   - 公開は**2週に1シリーズ**（`series.publish`: 起点 2026-11-30・every_weeks 2）。始めたらそのシリーズが終わるまで1日1本（`src/series_publish_daily.py`）。note の下書きは使わず、公開の日に PC の記事から作ってその場で公開しマガジンに追加。
   - シリーズの初回の扉絵・マガジンは本人が Claude と相談して決める。開始の3日前から、扉絵が無い・次のシリーズが無いと Discord で知らせる。
 - 自動の回の音声は、10MB 以下に縮めて Discord（マガジンチェックのチャンネル。無ければ `series.webhook_env`）にも貼る（`series.audio_discord`。2026-11-25 本人）。
-- **文字起こしの確かめ**（2026-12-24 本人、`series.audio_check`、`src/series_listen.py`）: 音声ができたら、Whisper large-v3（CPU だけ、`.local\whisper`）で文字起こし
+- **文字起こしの確かめ**（2026-12-24 本人、`series.audio_check`、`src/series_listen.py`）: 音声ができたら、Whisper large-v3（`.local\whisper`。2026-12-27 から GPU、使えないときは CPU。`series.audio_check_gpu`）で文字起こし
   → Claude（道具なし）が台本・事実カードと照らす → 言い回しの変化・数字の取り違え・繰り返し・けなす言い方などの指摘を、音声と一緒に Discord に貼る。
-  指摘だけで、直すか・OK かは本人が決める。読み間違いは Whisper が正しい漢字に直すことがあり、見つけきれない（耳で確かめる）。
+  切り取り・記事の補足で足りなければ、本人の判断を待たずに音声を作り直してよい（2026-12-26 本人。自動の回は `series.audio_remake` で1回だけ）。OK は本人が決める。読み間違いは Whisper が正しい漢字に直すことがあり、見つけきれない（耳で確かめる）。
 - 音声の読み間違い（2026-11-26 本人）: 聴いて気づいたら週のフォルダの `ep<n>-yomi.txt` に「表記：音声の読み → 正しい読み」と1行ずつ書く → `series_note.py` が記事の「音声で聞く」の下に「【今日の読み間違え】」として入れる（毎日のニュースの記事と同じ形。雛形 `.claude/skills/series-script/reference/yomi-template.txt`）。
 - **読み間違いは Discord の返信で**（2026-11-26 本人）: 記事・音声の投稿に「表記:音声の読み|正しい読み」（例 `HER2:ヘルツー|ハーツー`）と返信 → Bot（`src/yomi_errata.py`）が `style/nlm_yomi.yaml` に足し、note の記事の「【今日の読み間違え】」に1行足して「更新する」（連載の音声の投稿なら `ep<n>-yomi.txt` に足す）。
   勘違いだったら「取り消し:表記」（例 `取り消し:IMiDs`）→ 辞書から消す（連載の音声の投稿への返信なら `ep<n>-yomi.txt` からも）。note の記事の行は手で消す（2026-11-27 本人）。

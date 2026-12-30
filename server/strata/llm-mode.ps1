@@ -2,6 +2,17 @@
 # NOTE: keep this file ASCII-only (Windows PowerShell 5.1 reads .ps1 as ANSI).
 # Also run remotely: ssh code89314@omamori schtasks /run /tn StrataComfyMode (or StrataLLMMode); output -> D:\Strata\mode-switch.log
 
+# one switch at a time (idle-mode.ps1 takes the same lock); released when this process ends. Two digests that start
+# close together both come here: the second one waits, finds Strata up and leaves.
+$switch = $null
+for ($i = 0; $i -lt 180 -and -not $switch; $i++) {
+    try { $switch = [IO.File]::Open('D:\Strata\switch.lock', 'OpenOrCreate', 'ReadWrite', 'None') } catch { Start-Sleep -Seconds 5 }
+}
+if (-not (Test-Path 'D:\Strata\comfy-mode.flag') -and -not (Test-Path 'D:\Strata\luna-mode.flag') -and
+    -not (Get-Process 'llama-server', 'Docker Desktop' -ErrorAction SilentlyContinue)) {
+    try { Invoke-RestMethod 'http://127.0.0.1:8080/health' -TimeoutSec 5 | Out-Null; exit 0 } catch {}
+}
+
 Start-Transcript -Path 'D:\Strata\mode-switch.log' -Append | Out-Null
 
 $strata = 'D:\Strata\terminal\current\bin\strata.cmd'

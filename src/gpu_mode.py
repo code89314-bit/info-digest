@@ -1,10 +1,13 @@
 """GPU の持ち主の切り替え（このPCは GPU 1枚なので、同時に動かせるのは1つ）。
 
-  llm   : Strata（Qwen、:8080）。ふだん。しらべ・ギモン深堀り・定時の配信・持参薬アプリが使う
+  llm   : Strata（Qwen、:8080）。しらべ・ギモン深堀り・定時の配信・持参薬アプリが使う。使うときだけ起動する（2026-12-24 本人）
   luna  : llama.cpp の Gemma 4 26B（無検閲・画像入力、:8090）。ルナと話すときだけ
   comfy : ComfyUI（Docker、:8188）。ルナが絵を描くときだけ
 
-切り替えは D:\\Strata\\scripts の luna-mode.ps1 / comfy-mode.ps1 / llm-mode.ps1 が行う（時間がかかるので別スレッドで呼ぶ）。
+  none  : 何も読み込んでいない。ふだんはこれ
+
+切り替えは D:\\Strata\\scripts の luna-mode.ps1 / comfy-mode.ps1 / llm-mode.ps1 / idle-mode.ps1（全部止める）が行う
+（時間がかかるので別スレッドで呼ぶ）。
 優先順位: 定時の配信 > しらべ（ふだん）> ルナ。
   - 定時の配信（run_ai_digest.ps1）は実行中 .local/state/llm_busy.<section>.lock を置き、luna-mode.flag / comfy-mode.flag が
     あれば先に llm に戻す
@@ -90,11 +93,11 @@ def blocked_reason(cfg: dict, now: dt.datetime | None = None) -> str:
     return ""
 
 
-def _run(script: str, timeout: int) -> None:
+def _run(script: str, timeout: int, *args: str) -> None:
     # 出力はパイプでなく一時ファイルに。スクリプトが起動した llama-server / Docker Desktop がパイプを受け継いで
     # 開いたままにするので、パイプだとスクリプトが終わっても EOF が来ず timeout まで待ち続ける（2026-10-28）
     with tempfile.TemporaryFile() as out:
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPTS / script)],
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPTS / script), *args],
                            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
         if r.returncode != 0:
             out.seek(0)
@@ -133,6 +136,17 @@ def to_llm() -> None:
     if current() == "llm" and not LUNA_FLAG.exists() and not COMFY_FLAG.exists():
         return
     _run("llm-mode.ps1", 900)
+
+
+def release(luna: bool = False) -> None:
+    """GPU を空ける（Strata を止める。luna: ルナが借りていた Gemma・ComfyUI も止める）。
+    ほかで使用中のとき、次の定時の配信が近いときは、スクリプトの側で Strata を止めずに残す。"""
+    _run("idle-mode.ps1", 1200, *(["-Luna"] if luna else []))
+
+
+def use_lock() -> Path:
+    """Bot が Strata で調べているあいだ置く目印（定時の配信が終わっても Strata を止めさせない）。"""
+    return Path(os.environ.get("INFO_DIGEST_STATE_DIR") or ROOT / "state") / "strata_use.bot.lock"
 
 
 LOADING = "Strata がモデルを読み込んでいるところです"

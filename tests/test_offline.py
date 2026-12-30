@@ -1255,6 +1255,12 @@ assert "記事:" not in note_hoken.audio_message({}, "t", "", 3)
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 7), []) == "mon"            # 月曜
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), []) == ""               # 水曜 = 水曜号
 assert note_hoken.edition_of(HKE, dt.date(2026, 12, 2), ["--edition", "fri"]) == "fri"
+# 2026-12-27: メンバーシップは使わない → 本番の設定の月・金の号も、プラン限定・試し読みなしで公開する
+_real = common.load_config()
+for _e in ("mon", "fri"):
+    _pub = note_hoken.edition_config(_real["note_hoken"], _e)["auto_publish"]
+    assert _pub["enabled"] and note_hoken.publish_args(_pub, {"greeting": "x"}) == {"magazine": "医科の保険・診療報酬マガジン", "plan": ""}
+assert not _real["series"].get("stock_note")   # 連載の note の形は公開の日まで作らない
 ecfg = note_hoken.edition_config(HKE, "fri")
 assert ecfg["edition"] == "fri" and "editions" not in ecfg and ecfg["style_file"] == HKCFG["style_file"]
 STRATA.clear()
@@ -1284,6 +1290,18 @@ assert sorted(picks[:2]) == ["1-a.png", "2-b.png"] and picks[2] == picks[0]
 assert note_hoken.pool_image({"cover_pool": str(pool)}, mon) == note_hoken.pool_image({"cover_pool": str(pool)}, mon + dt.timedelta(days=4)) \
     or (mon.toordinal() // 7) != ((mon + dt.timedelta(days=4)).toordinal() // 7)
 assert note_hoken.pool_image({}, mon) is None and note_hoken.pool_image({"cover_pool": str(TMP / "none")}, mon) is None
+# 自動で公開したあとも、テーマと資料を記録して Discord に知らせる（2026-12-23: 公開の結果で state を上書きして落ちていた）
+_hk = (note_publish.save_draft, note_publish.publish_draft, note_hoken.post_discord_file)
+_posts = []
+note_publish.save_draft = lambda *a, **k: ("https://n/x", [])
+note_publish.publish_draft = lambda *a, **k: ("https://n/pub", "無料で公開")
+note_hoken.post_discord_file = lambda *a, **k: _posts.append(k.get("content"))
+note_hoken.make({**HKCFG, "note_post": {"enabled": True}, "auto_publish": {"enabled": True}}, dt.date(2026, 10, 28),
+                dry_run=False, with_audio=False, nb_factory=HokenNB)
+assert common.load_state("note_hoken")["history"][-1]["date"] == "2026-10-28"
+assert len(_posts) == 2 and "note に公開しました（無料で公開）: https://n/pub" in _posts[0]
+note_publish.save_draft, note_publish.publish_draft, note_hoken.post_discord_file = _hk
+common.save_state("note_hoken", {})
 print("✅ note_hoken")
 
 # ---------- qa_deep（疑問深堀り）：患者情報の確認・解釈・資料・まとめ・音声の枠 ----------
@@ -1558,6 +1576,16 @@ assert "文字起こしに無い文" not in _lm and "🔴 直したい 1件" in 
 _lm = series_listen.message(4, "題" * 30, 16.2, {"summary": "要" * 900, "findings": [{**_lv[0], "why": "理" * 300, "heard": "聞" * 200}] * 12})
 assert len(_lm) < 2000 and "件は添付に" in _lm
 assert "✅ 指摘なし" in series_listen.message(1, "", 10, {"summary": "", "findings": []})
+_ls = TMP / "listen"
+_ls.mkdir(exist_ok=True)
+for _x in ("ep2-script.md", "ep2-script-2p.md", "ep3-script.md", "ep3-script-audio.md", "ep2-nlm.mp3", "ep2-nlm-2p.mp3", "ep3-nlm.mp3"):
+    (_ls / _x).write_text("x", encoding="utf-8")
+    os.utime(_ls / _x, (1000 if _x.endswith(".md") else 2000,) * 2)
+assert series_listen.script_for(_ls, 2, _ls / "ep2-nlm-2p.mp3") == "ep2-script-2p.md"     # 2人用の音声は2人用の台本と
+assert series_listen.script_for(_ls, 2, _ls / "ep2-nlm.mp3") == "ep2-script.md"
+assert series_listen.script_for(_ls, 3, _ls / "ep3-nlm.mp3") == "ep3-script-audio.md"
+os.utime(_ls / "ep3-script-audio.md", (3000, 3000))
+assert series_listen.script_for(_ls, 3, _ls / "ep3-nlm.mp3") == "ep3-script.md"           # 音声より後に直した台本は使わない
 _lk = (series_listen.transcribe, series_listen.ask_claude)
 _seen = []
 series_listen.transcribe = lambda audio, spans=None: (_seen.append(spans), [{"start": a, "end": b, "text": "聞き直した文"} for a, b in spans])[1]
@@ -1584,6 +1612,25 @@ assert series_audio.listen({"audio_check": False}, TMP, 4, TMP / "x.mp3", _run) 
 series_audio.tell_check({}, TMP, 4, None, _run)
 assert len(_said) == 1                                                           # 切ってあるときは何も言わない
 series_listen.check, series_audio.tell = _lo
+# 切り取り・補足で足りなければ1回だけ作り直す（2026-12-26 本人）
+_mk = lambda lv, fix="切り取る": {"level": lv, "fix": fix, "source": "条件つきの文", "heard": "崩れた文", "time": "0:01", "kind": "抜け", "why": "w"}
+_ck = lambda *fs: (TMP / "c.md", {"summary": "", "findings": list(fs)}, 12.0)
+assert not series_audio.needs_remake(None) and not series_audio.needs_remake(_ck(_mk("high"), _mk("low", "音声を作り直す")))
+assert series_audio.needs_remake(_ck(_mk("mid", "音声を作り直す"))) and series_audio.needs_remake(_ck(*[_mk("mid")] * 6))
+assert "条件つきの文" in series_audio.fix_note(_ck(_mk("mid"))) and "崩れた文" not in series_audio.fix_note(_ck(_mk("mid")))
+_rd = TMP / "remake"
+(_rd / "audio").mkdir(parents=True, exist_ok=True)
+_rm = (series_audio.make, series_audio.listen)
+for _after, _want in ((_ck(), "2"), (_ck(*[_mk("high")] * 7), "1"), (None, "1")):      # 良くなれば2本目、だめなら1本目に戻す
+    (_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
+    series_audio.make = lambda d, n: ((d / "audio" / "ep4-nlm.mp3").write_text("2", encoding="utf-8"), (("ep4-nlm.mp3", 20.0), "ok"))[1]
+    series_audio.listen = lambda *a, **k: _after
+    _run = {}
+    _g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 12.0), _ck(*[_mk("mid")] * 6), _run)
+    assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == _want and _run["audio_remade"] is (_want == "2")
+    assert _g[1] == (20.0 if _want == "2" else 12.0) and not (_rd / "ep4-audio-fix.txt").exists()
+assert series_audio.remake({"audio_remake": False}, _rd, 4, ("x", 1), _ck(*[_mk("mid")] * 6), {})[0] == ("x", 1)
+series_audio.make, series_audio.listen = _rm
 print("✅ series listen")
 
 # ---------- 週の連載: note の下書き（src/series_note.py） ----------
@@ -1740,3 +1787,79 @@ with tempfile.TemporaryDirectory() as td:
     assert backup.copy_to(B / "out" / "info-digest-20261115.7z", B / "t2").name == "info-digest-20261115.7z"
     assert [p.name for p in (B / "t2").iterdir()] == ["info-digest-20261115.7z"]
 print("✅ backup")
+
+# ---------- pc_sleep：眠らせてよいかの判断（記録だけ） ----------
+import pc_sleep  # noqa: E402
+
+PSC = {"idle_minutes": 30, "next_job_minutes": 60, "keep_awake": [{"from": "21:00", "to": "25:00"}]}
+PSI = {"idle": 45, "kept_awake": False, "gpu": 0, "bot_children": [], "bot_log": 50, "claude": 90, "locks": [], "audio_wait": 0,
+       "tasks": [{"name": "info-digest qa bot", "running": True, "next": None},
+                 {"name": "info-digest pc sleep", "running": True, "next": "2026-12-27T10:10:00"},
+                 {"name": "info-digest series publish", "running": False, "next": "2026-12-27T12:00:00"}]}
+PSN = dt.datetime(2026, 12, 27, 10, 0)
+assert pc_sleep.reasons(PSI, PSC, PSN) == []
+assert "GPU が見えない" in pc_sleep.reasons({**PSI, "gpu": None}, PSC, PSN)[0]
+assert "もうすぐ" in pc_sleep.reasons(PSI, PSC, dt.datetime(2026, 12, 27, 11, 5))[0]
+for k, v in {"idle": 3, "kept_awake": True, "gpu": 80, "bot_children": ["claude.exe"], "bot_log": 1, "claude": 2,
+             "locks": ["llm_busy.onco.lock"], "audio_wait": 1,
+             "tasks": [{"name": "info-digest series", "running": True, "next": None}]}.items():
+    assert len(pc_sleep.reasons({**PSI, k: v}, PSC, PSN)) == 1, k
+for h, m, want in ((20, 59, False), (21, 0, True), (0, 59, True), (1, 0, False), (3, 0, False)):
+    assert pc_sleep.in_window(dt.datetime(2026, 12, 27, h, m), "21:00", "25:00") is want, (h, m)
+PSP = [{"pid": 1, "ppid": 0, "name": "python.exe", "cmd": "python src\\qa_bot.py --log"},
+       {"pid": 2, "ppid": 1, "name": "python.exe", "cmd": "python src\\qa_bot.py --log"},
+       {"pid": 3, "ppid": 2, "name": "conhost.exe", "cmd": ""}, {"pid": 9, "ppid": 8, "name": "claude.exe", "cmd": ""}]
+assert pc_sleep.bot_children(PSP) == []
+assert pc_sleep.bot_children(PSP + [{"pid": 4, "ppid": 2, "name": "cmd.exe", "cmd": ""}, {"pid": 5, "ppid": 4, "name": "claude.exe", "cmd": ""}]) == ["claude.exe", "cmd.exe"]
+assert pc_sleep.summary([{"at": "2026-12-27T10:00:00", "sleep": False, "why": ["x"]}, {"at": "2026-12-27T10:10:00", "sleep": True, "why": []},
+                         {"at": "2026-12-27T10:20:00", "sleep": True, "why": []}]) == ["12/27 10:00 起きたまま: x", "12/27 10:10 眠らせるところ"]
+print("✅ pc sleep")
+
+# ---------- gpu_watch：GPU が外れたら、空いたときに再起動 ----------
+import gpu_watch  # noqa: E402
+
+GWN = dt.datetime(2026, 12, 27, 14, 20)
+GWB = dt.datetime(2026, 12, 27, 8, 7)
+GWC = {"max_per_day": 3}
+assert gpu_watch.decide({}, True, [], GWN, GWB, GWC)[0] == "none"
+# 使用中は知らせるだけ（1回だけ）→ 空いたら再起動
+act, text, gws = gpu_watch.decide({}, False, ["0分前に操作"], GWN, GWB, GWC)
+assert act == "notify" and "0分前に操作" in text and "再起動" in text
+assert gpu_watch.decide(gws, False, ["0分前に操作"], GWN, GWB, GWC)[0] == "none"
+act, text, gws = gpu_watch.decide(gws, False, [], GWN, GWB, GWC)
+assert act == "restart" and gws["restarted_at"] and len(gws["history"]) == 1
+# 予告のあいだは待つ。戻れば知らせて、回数だけ残す
+assert gpu_watch.decide(gws, False, [], GWN + dt.timedelta(minutes=5), GWB, GWC)[0] == "none"
+act, text, back = gpu_watch.decide(gws, True, [], GWN + dt.timedelta(minutes=5), GWN + dt.timedelta(minutes=3), GWC)
+assert act == "notify" and "戻りました" in text and back == {"history": gws["history"]}
+assert gpu_watch.decide(gws, True, [], GWN, GWB, {"recovered_note": "記録を始め直す"})[1].endswith("\n記録を始め直す")
+# 再起動しても戻らない・取り消された → 1回知らせて、もう再起動しない
+for boot, word in ((GWN + dt.timedelta(minutes=3), "戻りません"), (GWB, "取り消された")):
+    act, text, gave = gpu_watch.decide(gws, False, [], GWN + dt.timedelta(minutes=20), boot, GWC)
+    assert act == "notify" and word in text
+    assert gpu_watch.decide(gave, False, [], GWN + dt.timedelta(hours=9), boot, GWC)[0] == "none"
+# 24時間の上限。古い回は数えない
+hist = [(GWN - dt.timedelta(hours=h)).isoformat(timespec="seconds") for h in (30, 20, 10, 2)]
+assert gpu_watch.decide({"history": hist}, False, [], GWN, GWB, GWC)[0] == "notify"
+assert gpu_watch.decide({"history": hist[:3]}, False, [], GWN, GWB, GWC)[0] == "restart"
+# 電圧の記録（HWiNFO）が止まったら1回だけ知らせる
+import tempfile as _gwt  # noqa: E402
+with _gwt.TemporaryDirectory() as _d:
+    _p = gpu_watch.Path(_d)
+    assert gpu_watch.last_record(_p) is None
+    (_p / "gpu-1.csv").write_bytes(b"Date,Time,+12V [V]\r\n28.12.2026,23:30:2.226,12.096\r\nDate,Time,+12V [V]\r\n")
+    (_p / "gpu-2.csv").write_bytes(b"Date,Time,+12V [V]\r\n27.12.2026,9:05:1.000,12.096\r\n")
+    assert gpu_watch.last_record(_p) == dt.datetime(2026, 12, 28, 23, 30, 2)
+RN, RB, RC = dt.datetime(2026, 12, 30, 12, 0), dt.datetime(2026, 12, 30, 8, 0), {"stale_minutes": 10, "how_to": "押す"}
+old = RN - dt.timedelta(hours=2)
+assert gpu_watch.decide_recording({"told": True}, RN - dt.timedelta(minutes=1), RN, RB, RC) == ("", {})   # 動いている
+assert gpu_watch.decide_recording({}, old, RN, RN - dt.timedelta(minutes=5), RC) == ("", {})   # 起動した直後は待つ
+text, rs = gpu_watch.decide_recording({}, old, RN, RB, RC)
+assert not text and rs["since"]
+text, rs = gpu_watch.decide_recording(rs, old, RN + dt.timedelta(minutes=5), RB, RC)
+assert "12-30 10:00" in text and text.endswith("押す") and rs["told"]
+assert gpu_watch.decide_recording(rs, old, RN + dt.timedelta(hours=1), RB, RC)[0] == ""   # くり返さない
+# つけっぱなしの待ち受け・見張りは「仕事中」に数えない
+assert pc_sleep.reasons({**PSI, "tasks": [{"name": f"info-digest {n}", "running": True, "next": "2026-12-27T10:05:00"}
+                                          for n in ("claude remote", "gpu watch")]}, PSC, PSN) == []
+print("✅ gpu watch")

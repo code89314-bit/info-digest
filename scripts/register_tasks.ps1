@@ -30,6 +30,8 @@ $logon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 Add 'Strata AutoStart'  (New-PsAction 'D:\Strata\scripts\strata-autostart.ps1' '') $logon $none
 Add 'SearXNG'           (New-PsAction 'D:\searxng\local\run.ps1' '') $logon $none
 Add 'info-digest qa bot' (New-PsAction 'D:\info-digest\scripts\run_qa_bot.ps1' '') $logon $none
+# Claude Code waits for the phone (Claude app > Code), 2026-12-27
+Add 'info-digest claude remote' (New-PsAction 'D:\info-digest\scripts\run_remote.ps1' '') $logon $none
 
 # ---- run by hand or remotely (schtasks /run /tn StrataComfyMode) ----
 Add 'StrataComfyMode' (New-PsAction 'D:\Strata\scripts\comfy-mode.ps1' '') $null (New-TimeSpan -Minutes 30)
@@ -61,3 +63,10 @@ Add 'info-digest note hoken' (New-PsAction $digest '-Module note_hoken -Section 
 # ---- backup for when the PC breaks (2026-12-12): password-protected .7z to the external SSD (F) and Google Drive (H) ----
 # Wednesday 10:00: the user is at work, no GPU, no Strata. Settings: config.yaml backup; password: .env BACKUP_PASSWORD
 Add 'info-digest backup' (New-PsAction 'D:\info-digest\scripts\run_backup.ps1' '') (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At '10:00') (New-TimeSpan -Hours 2)
+
+# ---- may the PC go to sleep? every 10 minutes, record only (2026-12-27; src\pc_sleep.py, config.yaml pc_sleep) ----
+# pythonw.exe: no window, so nothing flashes on the screen
+Add 'info-digest pc sleep' (New-ScheduledTaskAction -Execute 'D:\info-digest\.venv\Scripts\pythonw.exe' -Argument '"D:\info-digest\src\pc_sleep.py"' -WorkingDirectory 'D:\info-digest') (New-ScheduledTaskTrigger -Once -At '00:05' -RepetitionInterval (New-TimeSpan -Minutes 10)) (New-TimeSpan -Minutes 5)
+
+# ---- GPU fell off the PCIe bus: restart the PC when it is not in use, every 5 minutes (2026-12-27; src\gpu_watch.py, config.yaml gpu_watch) ----
+Add 'info-digest gpu watch' (New-ScheduledTaskAction -Execute 'D:\info-digest\.venv\Scripts\pythonw.exe' -Argument '"D:\info-digest\src\gpu_watch.py"' -WorkingDirectory 'D:\info-digest') (New-ScheduledTaskTrigger -Once -At '00:02' -RepetitionInterval (New-TimeSpan -Minutes 5)) (New-TimeSpan -Minutes 10)

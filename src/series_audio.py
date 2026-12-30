@@ -8,6 +8,7 @@
 できた音声は 10MB 以下に縮めて Discord（series.webhook_env）にも貼る（2026-11-25 本人。note の下書きの音声は公開するまで聴けないため）。
 series.audio_discord: false で貼らない。貼れなかったら "audio_post_error" を足す。
 音声ができたら、貼る前に Whisper で文字起こしして Claude が台本と照らし、指摘を音声のすぐ下に貼る（2026-12-24 本人。series_listen.py）。
+切り取り・記事の補足では足りないとき（needs_remake）は、本人に聞かずに1回だけ作り直し、指摘の少ないほうを使う（2026-12-26 本人。series.audio_remake）。
 
 usage: python src/series_audio.py --started <ISO 日時>
 """
@@ -16,6 +17,7 @@ import os
 import datetime as dt
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +49,6 @@ def parse(out: str) -> tuple[str, float] | None:
 
 def post_audio(cfg: dict, mp3: Path, n: int, title: str = "") -> None:
     """音声を 9.5MB 以下に縮めて（<名前>-discord.mp3）、series.webhook_env の Discord に貼る。"""
-    import shutil
     ff = shutil.which("ffmpeg") or "ffmpeg"
     small = mp3.with_name(mp3.stem + "-discord.mp3")
     secs = podcast_nlm.compress(mp3, small, 9.5, ff)
@@ -69,7 +70,10 @@ def tell(cfg: dict, text: str) -> None:
 
 def stock(d: Path, n: int, run: dict) -> None:
     """note に出す手前まで（記事＋音声の html・json）を <週>/note/ep<n>.* に作り置く（2026-12-03 本人「PC に溜めておく」）。
-    公開の日には、読み間違いの追記なども入れて作り直してから出す（series_publish_daily.py）。"""
+    公開の日には、読み間違いの追記なども入れて作り直してから出す（series_publish_daily.py）。
+    series.stock_note が true のときだけ（2026-12-27 本人「note の記事はスケジュールが来るまで作らない」）。"""
+    if not (common.load_config().get("series") or {}).get("stock_note"):
+        return
     try:
         import series_note
         doc = series_note.episode(d, n)
@@ -97,6 +101,61 @@ def listen(cfg: dict, d: Path, n: int, mp3: Path, run: dict) -> tuple | None:
         return None
 
 
+def needs_remake(checked: tuple | None) -> bool:
+    """切り取り・補足では足りないか: 「音声を作り直す」の指摘（参考を除く）があるか、直したい・確かめたいが6件以上。"""
+    fs = [f for f in checked[1]["findings"] if f["level"] != "low"] if checked else []
+    return len(fs) >= 6 or any(f["fix"] == "音声を作り直す" for f in fs)
+
+
+def badness(checked: tuple) -> int:
+    return sum({"high": 3, "mid": 1}.get(f["level"], 0) for f in checked[1]["findings"])
+
+
+def fix_note(checked: tuple) -> str:
+    """作り直しの音声への注文（nlm_episode.py が ep<n>-audio-fix.txt から読む）。間違えた文そのものは渡さない（引っ張られるため）。"""
+    out = ["- 【前に作った音声で崩れた所】次の内容は、条件を省かず、強めず、このとおりの意味で話す:"]
+    out += [f"  - {f['source'][:200]}" for f in checked[1]["findings"]
+            if f["level"] != "low" and f["source"].strip("（）() 。") != "なし"]
+    return "\n".join(out) + "\n" if len(out) > 1 else ""
+
+
+def remake(cfg: dict, d: Path, n: int, got: tuple[str, float], checked: tuple | None, run: dict) -> tuple:
+    """足りなければ1回だけ作り直して確かめ、指摘の少ないほうを残す。戻り値は（(ファイル名, 分), 確かめの結果）。"""
+    if not cfg.get("audio_remake", True) or not needs_remake(checked):
+        return got, checked
+    mp3 = d / "audio" / got[0]
+    files = [mp3, *(d / x for x in (f"ep{n}-audio-check.md", f"ep{n}-transcript.txt")), d / "audio" / f"ep{n}-transcript.json"]
+    old = d / "audio" / "_old"
+    old.mkdir(exist_ok=True)
+    for f in files:
+        if f.exists():
+            shutil.copy2(f, old / f"take1-{f.name}")
+    fix = d / f"ep{n}-audio-fix.txt"
+    new = again = None
+    print("指摘が多いので、音声を1回だけ作り直す", flush=True)
+    try:
+        fix.write_text(fix_note(checked), encoding="utf-8")
+        new, out = make(d, n)
+        if new:
+            again = listen(cfg, d, n, d / "audio" / new[0], run)
+        else:
+            run["audio_remake_error"] = series_notify.mask((out.strip().splitlines() or ["?"])[-1])[:300]
+    except (OSError, subprocess.SubprocessError) as ex:   # 作り直せなくても、1本目を使う
+        run["audio_remake_error"] = series_notify.mask(str(ex))[:300]
+    finally:
+        fix.unlink(missing_ok=True)
+    if new and again and badness(again) <= badness(checked):
+        run["audio_remade"] = True
+        return new, again
+    for f in files:   # 作り直せない・確かめられない・良くならなかった → 1本目に戻す
+        if (old / f"take1-{f.name}").exists():
+            shutil.copy2(old / f"take1-{f.name}", f)
+    run["audio_remade"] = False
+    run.pop("audio_check_error", None)
+    run["audio_check"] = {k: sum(f["level"] == k for f in checked[1]["findings"]) for k in ("high", "mid", "low")}
+    return got, checked
+
+
 def tell_check(cfg: dict, d: Path, n: int, checked: tuple | None, run: dict) -> None:
     """確かめの結果を Discord に貼る。できなかったときも、黙らずに知らせる。"""
     if checked:
@@ -108,6 +167,16 @@ def tell_check(cfg: dict, d: Path, n: int, checked: tuple | None, run: dict) -> 
             run["audio_check_error"] = "Discord に貼れない: " + series_notify.mask(str(ex))[:250]
     if run.get("audio_check_error"):
         tell(cfg, f"⚠ 週の連載 第{n}回は、文字起こしの確かめができていません（{run['audio_check_error']}）。音声は耳で確かめてください")
+
+
+def make(d: Path, n: int) -> tuple[tuple[str, float] | None, str]:
+    """nlm_episode.py で音声を1本作る。戻り値は（(ファイル名, 分) か None, 出力）。"""
+    p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(SCRIPT), str(d), str(n), "--length", "long"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=TIMEOUT, cwd=str(common.ROOT), env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    out = (p.stdout or "") + (p.stderr or "")
+    print(out[-3000:], flush=True)
+    return parse(out), out or f"exit {p.returncode}"
 
 
 def script_title(d: Path, n: int) -> str:
@@ -131,15 +200,14 @@ def main() -> None:
     d, n = t
     print(f"音声を作る: {d.name} 第{n}回", flush=True)
     try:
-        p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(SCRIPT), str(d), str(n), "--length", "long"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=TIMEOUT, cwd=str(common.ROOT), env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        out = (p.stdout or "") + (p.stderr or "")
-        print(out[-3000:])
-        got = parse(out)
+        got, out = make(d, n)
         if got:
-            run["audio"], run["audio_minutes"] = got
             checked = listen(cfg, d, n, d / "audio" / got[0], run)   # 文字起こしと照合（8分くらい）。失敗しても音声は貼る
+            got, checked = remake(cfg, d, n, got, checked, run)      # 足りなければ1回だけ作り直す（30〜40分）
+            run["audio"], run["audio_minutes"] = got
+            if "audio_remade" in run:
+                tell(cfg, f"🔁 週の連載 第{n}回は、指摘が多かったので音声を作り直しました"
+                          + ("（作り直したほうを使います）" if run["audio_remade"] else "が、良くならなかったので1本目を使います"))
             if cfg.get("audio_discord", True):
                 try:
                     post_audio(cfg, d / "audio" / got[0], n, script_title(d, n))
@@ -150,7 +218,7 @@ def main() -> None:
             tell_check(cfg, d, n, checked, run)
             stock(d, n, run)
         else:
-            tail = [ln for ln in out.strip().splitlines() if ln.strip()][-1:] or [f"exit {p.returncode}"]
+            tail = [ln for ln in out.strip().splitlines() if ln.strip()][-1:] or ["?"]
             run["audio_error"] = tail[0][:300]
     except subprocess.TimeoutExpired:
         run["audio_error"] = f"{TIMEOUT // 60}分で終わらなかった"
