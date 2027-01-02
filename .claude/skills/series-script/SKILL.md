@@ -198,7 +198,11 @@ notebooklm list --json         # 認証の確認
 - **音声を作り直したら、文字起こしの確かめもやり直す**（2026-12-24 本人。自動の回では `series_audio.py` が続けて行う）:
   `.venv\Scripts\python.exe src\series_listen.py .local\series\<週ID> <n>`（`--post` で Discord にも貼る。15分の音声で6〜8分、CPU だけ）
   → `ep<n>-audio-check.md`（指摘）と `ep<n>-transcript.txt`。切り取り・記事の補足で足りなければ、**本人の判断を待たずに作り直してよい**（2026-12-26 本人。
-  自動の回は `series.audio_remake` で1回だけ作り直す。手で作り直すときは、先に台本と `ep<n>-audio-note.txt` の崩れた所を直す）。OK は本人が決める。
+  自動の回は `series.audio_remake_max` の2回まで作り直す。手で作り直すときは、先に台本と `ep<n>-audio-note.txt` の崩れた所を直す）。OK は本人が決める。
+- **直し方の案**（2027-01-02 本人。自動の回では続けて行う）: `.venv\Scripts\python.exe src\series_cut.py draft .local\series\<週ID> <n>`
+  → `ep<n>-fix-draft.md`（切る所・つなぎ目の文字起こし・記事の補足・「不明」「資料に無い」と話している所）と試作 `audio/_splice/ep<n>-edit.mp3`。
+  本人が「差し替えて」と言ったら: 「不明」「資料に無い」の所をウェブの一次資料で裏どり → 必要なら補足を直す（`_splice/ep<n>-plan.json` の `notes`）
+  → `src\series_cut.py apply .local\series\<週ID> <n>`（元は `audio/_old` に残る。補足は `ep<n>-yomi.txt` へ）。
 - タイトルコール・おことわりは付けない（本人 2026-11-23: 無理に付けなくてよい）。おことわりは記事に書く。
 - 第1〜3回は3人の台本（司あり）。第2回は2人用に直した `ep2-script-2p.md` で作った（`--script` で台本を選べる）。
 

@@ -112,12 +112,12 @@ def transcribe(audio: Path, spans: list[tuple[float, float]] | None = None, minu
     return rows
 
 
-def ask_claude(prompt: str, minutes: float = 20) -> dict:
-    """道具・設定・MCP なしの Claude に、渡した文だけで判断させる。"""
+def ask_claude(prompt: str, minutes: float = 20, system: str = SYSTEM, schema: dict = SCHEMA, need: str = "findings") -> dict:
+    """道具・設定・MCP なしの Claude に、渡した文だけで判断させる（系統の指示と返事の形は、直し方の案 series_cut.py が差し替えて使う）。"""
     exe = Path.home() / ".local" / "bin" / "claude.exe"
     cmd = [str(exe) if exe.exists() else "claude", "-p", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
-           "--no-session-persistence", "--output-format", "json", "--system-prompt", SYSTEM,
-           "--json-schema", json.dumps(SCHEMA, ensure_ascii=False)]
+           "--no-session-persistence", "--output-format", "json", "--system-prompt", system,
+           "--json-schema", json.dumps(schema, ensure_ascii=False)]
     with tempfile.TemporaryDirectory() as tmp:   # プロジェクトの CLAUDE.md を読ませない
         p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=minutes * 60, cwd=tmp)
@@ -126,7 +126,7 @@ def ask_claude(prompt: str, minutes: float = 20) -> dict:
     except ValueError:
         raise RuntimeError(f"Claude の返事を読めません（exit {p.returncode}）: {(p.stderr or p.stdout or '').strip()[-200:]}")
     got = d.get("structured_output")
-    if d.get("is_error") or not isinstance(got, dict) or "findings" not in got:
+    if d.get("is_error") or not isinstance(got, dict) or need not in got:
         raise RuntimeError(f"Claude の照合に失敗: {str(d.get('result') or d.get('subtype'))[:200]}")
     return got
 
