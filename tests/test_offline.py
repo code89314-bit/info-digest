@@ -1623,13 +1623,24 @@ _rd = TMP / "remake"
 _rm = (series_audio.make, series_audio.listen)
 for _after, _want in ((_ck(), "2"), (_ck(*[_mk("high")] * 7), "1"), (None, "1")):      # 良くなれば2本目、だめなら1本目に戻す
     (_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
-    series_audio.make = lambda d, n: ((d / "audio" / "ep4-nlm.mp3").write_text("2", encoding="utf-8"), (("ep4-nlm.mp3", 20.0), "ok"))[1]
+    series_audio.make = lambda d, n: ((d / "audio" / "ep4-nlm.mp3").write_text("2", encoding="utf-8"), (("ep4-nlm.mp3", 20.0), "ok"))[1]   # 長さは近い（18分と20分）→ 指摘で選ぶ
     series_audio.listen = lambda *a, **k: _after
     _run = {}
-    _g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 12.0), _ck(*[_mk("mid")] * 6), _run)
+    _g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 18.0), _ck(*[_mk("mid")] * 6), _run)
     assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == _want and _run["audio_remade"] is (_want == "2")
-    assert _g[1] == (20.0 if _want == "2" else 12.0) and not (_rd / "ep4-audio-fix.txt").exists()
+    assert _g[1] == (20.0 if _want == "2" else 18.0) and not (_rd / "ep4-audio-fix.txt").exists()
 assert series_audio.remake({"audio_remake": False}, _rd, 4, ("x", 1), _ck(*[_mk("mid")] * 6), {})[0] == ("x", 1)
+# 長さが2割より大きく違えば、指摘の数にかかわらず長いほう（2027-01-02 本人。ペムブロリズマブ第2回: 17.4分と12.1分）
+assert series_audio.pick((17.4, 12), (12.1, 9), 0.2) == (1, "length") and series_audio.pick((12.1, 9), (17.4, 12), 0.2) == (2, "length")
+assert series_audio.pick((16.4, 12), (14.0, 9), 0.2) == (2, "findings") and series_audio.pick((17.4, 12), (12.1, 9), 0) == (2, "findings")
+assert series_audio.pick((20.0, 1), (16.0, 1), 0.2) == (2, "findings")                       # ちょうど2割は長さで選ばない
+series_audio.listen = lambda *a, **k: _ck()
+(_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
+_run = {}
+_g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 30.0), _ck(*[_mk("mid")] * 6), _run)   # 2本目（20分）は指摘なしでも、1本目（30分）
+assert _g[1] == 30.0 and (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == "1" and _run["audio_check"]["mid"] == 6
+assert "1本目の約30分" in series_audio.remade_text(4, _run) and "約20分と短く" in series_audio.remade_text(4, _run)
+assert "良くならなかった" in series_audio.remade_text(4, {"audio_remade": False})
 series_audio.make, series_audio.listen = _rm
 print("✅ series listen")
 
