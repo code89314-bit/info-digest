@@ -1612,7 +1612,7 @@ assert series_audio.listen({"audio_check": False}, TMP, 4, TMP / "x.mp3", _run) 
 series_audio.tell_check({}, TMP, 4, None, _run)
 assert len(_said) == 1                                                           # 切ってあるときは何も言わない
 series_listen.check, series_audio.tell = _lo
-# 切り取り・補足で足りなければ1回だけ作り直す（2026-12-26 本人）
+# 切り取り・補足で足りなければ作り直す（2026-12-26 本人。2回までは 2027-01-02 本人）
 _mk = lambda lv, fix="切り取る": {"level": lv, "fix": fix, "source": "条件つきの文", "heard": "崩れた文", "time": "0:01", "kind": "抜け", "why": "w"}
 _ck = lambda *fs: (TMP / "c.md", {"summary": "", "findings": list(fs)}, 12.0)
 assert not series_audio.needs_remake(None) and not series_audio.needs_remake(_ck(_mk("high"), _mk("low", "音声を作り直す")))
@@ -1621,13 +1621,14 @@ assert "条件つきの文" in series_audio.fix_note(_ck(_mk("mid"))) and "崩�
 _rd = TMP / "remake"
 (_rd / "audio").mkdir(parents=True, exist_ok=True)
 _rm = (series_audio.make, series_audio.listen)
+_nc = {"audio_cut": False}                                                      # まず、直し方の案なし（指摘の数で決める）・1回だけ
 for _after, _want in ((_ck(), "2"), (_ck(*[_mk("high")] * 7), "1"), (None, "1")):      # 良くなれば2本目、だめなら1本目に戻す
     (_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
     series_audio.make = lambda d, n: ((d / "audio" / "ep4-nlm.mp3").write_text("2", encoding="utf-8"), (("ep4-nlm.mp3", 20.0), "ok"))[1]   # 長さは近い（18分と20分）→ 指摘で選ぶ
     series_audio.listen = lambda *a, **k: _after
     _run = {}
-    _g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 18.0), _ck(*[_mk("mid")] * 6), _run)
-    assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == _want and _run["audio_remade"] is (_want == "2")
+    _g, _c, _p = series_audio.remake(_nc, _rd, 4, ("ep4-nlm.mp3", 18.0), _ck(*[_mk("mid")] * 6), _run)
+    assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == _want and _run.get("audio_remade", False) is (_want == "2")
     assert _g[1] == (20.0 if _want == "2" else 18.0) and not (_rd / "ep4-audio-fix.txt").exists()
 assert series_audio.remake({"audio_remake": False}, _rd, 4, ("x", 1), _ck(*[_mk("mid")] * 6), {})[0] == ("x", 1)
 # 長さが2割より大きく違えば、指摘の数にかかわらず長いほう（2027-01-02 本人。ペムブロリズマブ第2回: 17.4分と12.1分）
@@ -1637,10 +1638,67 @@ assert series_audio.pick((20.0, 1), (16.0, 1), 0.2) == (2, "findings")          
 series_audio.listen = lambda *a, **k: _ck()
 (_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
 _run = {}
-_g, _c = series_audio.remake({}, _rd, 4, ("ep4-nlm.mp3", 30.0), _ck(*[_mk("mid")] * 6), _run)   # 2本目（20分）は指摘なしでも、1本目（30分）
+_g, _c, _p = series_audio.remake(_nc, _rd, 4, ("ep4-nlm.mp3", 30.0), _ck(*[_mk("mid")] * 6), _run)   # 2本目（20分）は指摘なしでも、1本目（30分）
 assert _g[1] == 30.0 and (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == "1" and _run["audio_check"]["mid"] == 6
-assert "1本目の約30分" in series_audio.remade_text(4, _run) and "約20分と短く" in series_audio.remade_text(4, _run)
-assert "良くならなかった" in series_audio.remade_text(4, {"audio_remade": False})
+assert "1本目の約30分" in series_audio.remade_text(4, _run) and "2本目 約20分" in series_audio.remade_text(4, _run)
+assert "1本目を使います" in series_audio.remade_text(4, {"audio_remade": False})
+# 2回まで: 3本目で直れば3本目。枠が無くなれば、そこまででいちばん良い1本
+import series_cut  # noqa: E402
+import series_note  # noqa: E402
+_takes = iter([("2", _ck(*[_mk("mid")] * 7)), ("3", _ck(_mk("mid")))])
+
+
+def _mk2(d, n):
+    global _cur
+    _cur = next(_takes, None)
+    if not _cur:
+        return None, "今日の音声の枠を使い切っています"
+    (d / "audio" / "ep4-nlm.mp3").write_text(_cur[0], encoding="utf-8")
+    return ("ep4-nlm.mp3", 20.0), "ok"
+
+
+series_audio.make, series_audio.listen = _mk2, (lambda *a, **k: _cur[1])
+(_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
+_run = {}
+series_audio.remake({**_nc, "audio_remake_max": 2}, _rd, 4, ("ep4-nlm.mp3", 20.0), _ck(*[_mk("mid")] * 6), _run)
+assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == "3" and _run["audio_take"] == 3
+assert [(_rd / "audio" / "_old" / f"take{k}-ep4-nlm.mp3").read_text(encoding="utf-8") for k in (1, 2, 3)] == ["1", "2", "3"]
+assert "2回作り直しました（3本目" in series_audio.remade_text(4, _run)
+_takes = iter([("2", _ck(*[_mk("mid")] * 7))])
+(_rd / "audio" / "ep4-nlm.mp3").write_text("1", encoding="utf-8")
+_run = {}
+series_audio.remake({**_nc, "audio_remake_max": 2}, _rd, 4, ("ep4-nlm.mp3", 20.0), _ck(*[_mk("mid")] * 6), _run)
+assert (_rd / "audio" / "ep4-nlm.mp3").read_text(encoding="utf-8") == "1" and _run["audio_take"] == 1 and "枠" in _run["audio_remake_error"]
+_late = dt.datetime.now() - dt.timedelta(hours=2)
+assert series_audio.remake(_nc, _rd, 4, ("ep4-nlm.mp3", 20.0), _ck(*[_mk("mid")] * 6), {}, None, _late)[0][1] == 20.0   # 遅くなったら始めない
+# 直し方の案（src/series_cut.py）
+_cr = [{"start": i * 10.0, "end": i * 10.0 + 10, "text": f"文{i}"} for i in range(20)]
+_cp = series_cut.clean({"cuts": [{"from_row": 3, "to_row": 3, "why": "b"}, {"from_row": 2, "to_row": 2, "why": "a"}, {"from_row": 9, "to_row": 99, "why": "x"}],
+                        "notes": [{"row": 2, "text": "消えた行"}, {"row": 5, "text": "正しくは 7 → 8 です"}], "remake": [" "]}, _cr)
+assert [(c["from_row"], c["to_row"]) for c in _cp["cuts"]] == [(2, 3)] and _cp["notes"] == [{"row": 5, "text": "正しくは 7、8 です"}] and not _cp["remake"]
+assert series_cut.windows(_cp, _cr) == [[19.75, 20.25, 39.75, 40.25]]
+assert series_cut.note_lines(_cp, _cr, [[20.0, 40.0]]) == ["補足（30秒ごろ）：正しくは 7、8 です"] and series_cut.jtime(125) == "2分5秒ごろ"
+assert not series_note.YOMI_LINE.match(series_cut.note_lines(_cp, _cr, [])[0])                 # 読み間違いの行と取り違えられない
+assert series_cut.enough(_cp, _cr) and not series_cut.enough({**_cp, "remake": ["x"]}, _cr)
+assert not series_cut.enough({"cuts": [{"from_row": 0, "to_row": 5, "why": ""}], "notes": [], "remake": []}, _cr)   # 3割も切るなら作り直す
+assert not series_audio.needs_remake(_ck(*[_mk("high")] * 9), (_cp, _cr))                      # 切る・補足で直るなら、多くても作り直さない
+assert series_cut.UNKNOWN.search("今回の資料にはありませんので") and series_cut.UNKNOWN.search("まだ分かっていない") and not series_cut.UNKNOWN.search("資料によると差がありました")
+_cd = TMP / "cut"
+(_cd / "audio").mkdir(parents=True, exist_ok=True)
+(_cd / "audio" / "ep4-nlm.mp3").write_bytes(b"old")
+_doc = series_cut.build(_cd, 4, _cd / "audio" / "ep4-nlm.mp3", {"cuts": [], "notes": _cp["notes"], "remake": []}, [*_cr, {"start": 200.0, "end": 203.0, "text": "理由は不明です"}])
+assert _doc["unknown"] == ["3:20 理由は不明です"] and "裏どり" in (_cd / "ep4-fix-draft.md").read_text(encoding="utf-8")
+assert not yomi_errata.SERIES_POST.search(series_cut.message(4, _doc))                         # 案の投稿への「OK」で公開の対象にしない
+import podcast_nlm as _pn  # noqa: E402
+_pc, _pn.compress = _pn.compress, lambda a, b, *k: 62.0
+assert "補足 1個" in series_cut.apply(_cd, 4) and "補足（50秒ごろ）" in (_cd / "ep4-yomi.txt").read_text(encoding="utf-8")
+(_cd / "audio" / "ep4-nlm.mp3").write_bytes(b"new")
+try:
+    series_cut.apply(_cd, 4)
+    raise SystemExit("音声が変わっているのに差し替えた")
+except RuntimeError:
+    pass
+_pn.compress = _pc
 series_audio.make, series_audio.listen = _rm
 print("✅ series listen")
 
